@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Purchase Record | ASA</title>
+  <script>
+    if (!localStorage.getItem("token")) window.location.replace("login.html");
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared-theme.css" />
+  <style>
+    .floating label { background: white; }
+    .modal-box .floating label { background: white; }
+
+    /* ── Debtor status ── */
+    .debtor-status { margin-top: 5px; font-size: 0.78rem; display: flex; align-items: flex-start; gap: 5px; min-height: 18px; flex-wrap: wrap; }
+    .debtor-status.checking { color: #94a3b8; }
+    .debtor-status.valid    { color: #16a34a; }
+    .debtor-status.invalid  { color: #ef4444; }
+    .debtor-status.warning  { color: #d97706; }
+
+    /* ── Opening balance notice ── */
+    .opening-notice {
+      background: #fefce8;
+      border: 1px solid #fde047;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.83rem;
+      color: #854d0e;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    /* ── Toggle Cr/Dr ── */
+    .toggle-group { display: flex; border: 1.5px solid #e2e8f0; border-radius: 10px; overflow: hidden; }
+    .toggle-opt {
+      flex: 1;
+      padding: 9px 0;
+      text-align: center;
+      font-size: 0.87rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s;
+      border: none;
+      background: white;
+      color: #94a3b8;
+    }
+    .toggle-opt.active-cr { background: #16a34a; color: white; }
+    .toggle-opt.active-dr { background: #ef4444; color: white; }
+
+    /* ── Balance badge ── */
+    .bal-dr { color: #ef4444; font-weight: 700; }
+    .bal-cr { color: #16a34a; font-weight: 700; }
+
+    /* ── Type badge ── */
+    .badge-dr { background:#fee2e2; color:#b91c1c; padding:2px 10px; border-radius:999px; font-size:0.75rem; font-weight:600; }
+    .badge-cr { background:#dcfce7; color:#15803d; padding:2px 10px; border-radius:999px; font-size:0.75rem; font-weight:600; }
+
+    /* ── Summary cards ── */
+    .sum-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+    @media(max-width:768px) { .sum-strip { grid-template-columns: repeat(2,1fr); } }
+
+    input[type=number]::-webkit-outer-spin-button,
+    input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  </style>
+</head>
+
+<body>
+  <main class="max-w-6xl mx-auto px-6 py-10">
+
+    <!-- Page Header -->
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
+      <div>
+        <h2 class="text-3xl" style="color:#1e293b;">Purchase Record</h2>
+        <p id="recordCount" class="text-sm mt-1" style="color:#64748b;">Loading...</p>
+      </div>
+      <button onclick="openModal()" class="btn-blue"><i class="fa fa-plus"></i> Add Entry</button>
+    </div>
+
+    <!-- Summary Strip -->
+    <div class="sum-strip" id="sumStrip" style="display:none;">
+      <div class="card p-4">
+        <p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:#94a3b8;">Total Debtors</p>
+        <p id="sum_count" class="text-2xl font-extrabold" style="color:#1e293b;">0</p>
+      </div>
+      <div class="card p-4" style="border-left:4px solid #2563eb;">
+        <p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:#94a3b8;">Total Debit</p>
+        <p id="sum_dr" class="text-2xl font-extrabold" style="color:#ef4444;">Rs 0.00</p>
+      </div>
+      <div class="card p-4" style="border-left:4px solid #16a34a;">
+        <p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:#94a3b8;">Total Credit</p>
+        <p id="sum_cr" class="text-2xl font-extrabold" style="color:#16a34a;">Rs 0.00</p>
+      </div>
+      <div class="card p-4" style="border-left:4px solid #7c3aed;">
+        <p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:#94a3b8;">Net Balance</p>
+        <p id="sum_bal" class="text-2xl font-extrabold" style="color:#7c3aed;">Rs 0.00</p>
+      </div>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="card p-4 mb-6 flex flex-col sm:flex-row gap-3">
+      <div class="relative flex-1">
+        <input id="searchInput" type="text"
+          placeholder="Search by debtor name..."
+          class="input pr-10" oninput="handleSearch()" />
+        <span class="absolute right-3 top-1/2 -translate-y-1/2" style="color:#94a3b8;">🔍</span>
+      </div>
+      <button onclick="clearSearch()" class="btn-outline text-sm px-4">Clear</button>
+    </div>
+
+    <!-- Table -->
+    <div class="card overflow-hidden">
+      <div class="overflow-x-auto">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Debtor</th>
+              <th>PAN / VAT</th>
+              <th>Opening Balance</th>
+              <th>Total Debit</th>
+              <th>Total Credit</th>
+              <th>Closing Balance</th>
+              <th>Entries</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div id="emptyState" class="hidden text-center py-16">
+        <p class="text-4xl mb-3">📒</p>
+        <p style="color:#64748b;">No purchase records yet.</p>
+        <button onclick="openModal()" class="btn-blue mt-4 text-sm">Add your first entry</button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ═══════════════════════════════════════
+       ADD ENTRY MODAL
+  ════════════════════════════════════════ -->
+  <div id="addModal" class="modal-overlay" onclick="closeModalOnOverlay(event)">
+    <div class="modal-box" style="max-width:580px;max-height:92vh;overflow-y:auto;">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="text-xl" style="color:#1e293b;">Add Purchase Entry</h3>
+        <button onclick="closeModal()"
+          style="color:#94a3b8;font-size:1.5rem;background:none;border:none;cursor:pointer;">✕</button>
+      </div>
+
+      <div class="space-y-4">
+
+        <!-- Debtor -->
+        <p class="section-title">Debtor *</p>
+        <div class="floating">
+          <input class="input" id="m_debtor" type="text" placeholder=" "
+            oninput="handleDebtorInput()" autocomplete="off" />
+          <label>Debtor Name</label>
+        </div>
+        <!-- Autocomplete dropdown -->
+        <div id="m_debtorDropdown"
+          style="display:none;position:relative;z-index:50;margin-top:-12px;background:white;
+                 border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.1);
+                 max-height:180px;overflow-y:auto;"></div>
+        <div class="debtor-status" id="m_debtorStatus"></div>
+
+        <!-- Opening Balance (shown only for first-time debtor) -->
+        <div id="m_openingWrap" style="display:none;">
+          <div class="opening-notice mb-3">
+            <i class="fa fa-info-circle mt-0.5"></i>
+            <span>This debtor has no previous entries. Please enter the <strong>opening balance</strong> for this ledger.</span>
+          </div>
+          <div class="floating">
+            <input class="input" id="m_openingBalance" type="number" placeholder=" " min="0" />
+            <label>Opening Balance (Rs)</label>
+          </div>
+        </div>
+
+        <!-- Transaction Details -->
+        <p class="section-title mt-2">Transaction Details</p>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="floating">
+            <input class="input" id="m_date" type="date" placeholder=" "
+              onchange="this.classList.add('has-value')" />
+            <label>Date *</label>
+          </div>
+          <div class="floating">
+            <input class="input" id="m_refNo" type="text" placeholder=" " />
+            <label>Ref No / Bill No</label>
+          </div>
+          <div class="floating col-span-2">
+            <input class="input" id="m_clientName" type="text" placeholder=" " />
+            <label>Client / Guest Name</label>
+          </div>
+          <div class="floating col-span-2">
+            <textarea class="input" id="m_description" placeholder=" "
+              style="resize:none;height:80px;padding-top:18px;"></textarea>
+            <label>Description</label>
+          </div>
+          <div class="floating">
+            <input class="input" id="m_amount" type="number" placeholder=" " min="0" />
+            <label>Amount (Rs) *</label>
+          </div>
+          <div class="floating">
+            <input class="input" id="m_bank" type="text" placeholder=" " />
+            <label>Bank Name</label>
+          </div>
+        </div>
+
+        <!-- Cr / Dr Toggle -->
+        <p class="section-title mt-2">Entry Type *</p>
+        <div class="toggle-group" id="m_toggleGroup">
+          <button type="button" class="toggle-opt active-cr" id="m_btn_cr"
+            onclick="setToggle('cr')">
+            <i class="fa fa-arrow-down mr-1"></i> CR — Credit
+          </button>
+          <button type="button" class="toggle-opt" id="m_btn_dr"
+            onclick="setToggle('dr')">
+            <i class="fa fa-arrow-up mr-1"></i> DR — Debit
+          </button>
+        </div>
+        <input type="hidden" id="m_entryType" value="cr" />
+
+        <div class="flex gap-3 pt-4">
+          <button onclick="submitEntry()" class="btn-blue flex-1">
+            <i class="fa fa-save"></i> Save Entry
+          </button>
+          <button onclick="closeModal()" class="btn-outline flex-1">Cancel</button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script src="sidebar.js"></script>
+  <script>
+    const API        = "http://localhost:5000/api/purchaserecords";
+    const SUNDRY_API = "http://localhost:5000/api/sundry";
+
+    let allRecords    = [];
+    let sundryDebtors = [];   // full list of sundry debtors
+    let debtorTimer   = null;
+    let searchTimer   = null;
+    let selectedDebtor = null; // the matched sundry doc
+
+    function authHeaders() {
+      return {
+        "Authorization": "Bearer " + (localStorage.getItem("token") || ""),
+        "Content-Type": "application/json"
+      };
+    }
+
+    function fmt(n) {
+      return "Rs " + Number(n || 0).toLocaleString("en-IN",
+        { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      fetchSundryDebtors();
+      fetchRecords();
+      // Set today as default date
+      document.getElementById("m_date").value = new Date().toISOString().split("T")[0];
+      document.getElementById("m_date").classList.add("has-value");
+    });
+
+    // ── FETCH SUNDRY DEBTORS ──────────────────────
+    async function fetchSundryDebtors() {
+      try {
+        const res  = await fetch(`${SUNDRY_API}?type=debtor`, { headers: authHeaders() });
+        const data = await res.json();
+        // Filter only debtors just in case
+        if (data.success) {
+          sundryDebtors = (data.data || []).filter(s => s.type === "debtor");
+        }
+      } catch { /* silent */ }
+    }
+
+    // ── FETCH RECORDS ─────────────────────────────
+    async function fetchRecords() {
+      try {
+        showSkeletons();
+        const res  = await fetch(API, { headers: authHeaders() });
+        const data = await res.json();
+        if (data.success) {
+          allRecords = data.data;
+          applySearch();
+          updateSummary();
+        } else {
+          showToast("Failed to load records.", false);
+        }
+      } catch { showToast("Server connection failed.", false); }
+    }
+
+    // ── SUMMARY ───────────────────────────────────
+    function updateSummary() {
+      const strip = document.getElementById("sumStrip");
+      if (!allRecords.length) { strip.style.display = "none"; return; }
+      strip.style.display = "";
+      let totalDr = 0, totalCr = 0;
+      allRecords.forEach(r => { totalDr += r.totalDebit || 0; totalCr += r.totalCredit || 0; });
+      document.getElementById("sum_count").textContent = allRecords.length;
+      document.getElementById("sum_dr").textContent    = fmt(totalDr);
+      document.getElementById("sum_cr").textContent    = fmt(totalCr);
+      const net = totalDr - totalCr;
+      const balEl = document.getElementById("sum_bal");
+      balEl.textContent = fmt(Math.abs(net)) + (net >= 0 ? " DR" : " CR");
+      balEl.style.color = net >= 0 ? "#ef4444" : "#16a34a";
+    }
+
+    // ── SEARCH ────────────────────────────────────
+    function handleSearch() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(applySearch, 300);
+    }
+    function clearSearch() { document.getElementById("searchInput").value = ""; applySearch(); }
+
+    function applySearch() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const list = q
+        ? allRecords.filter(r => (r.debtorName || "").toLowerCase().includes(q))
+        : [...allRecords];
+      renderTable(list);
+    }
+
+    // ── RENDER TABLE ──────────────────────────────
+    function renderTable(list) {
+      const tbody = document.getElementById("tableBody");
+      const empty = document.getElementById("emptyState");
+      document.getElementById("recordCount").textContent =
+        `${allRecords.length} debtor${allRecords.length !== 1 ? "s" : ""} total`;
+
+      if (!list.length) {
+        tbody.innerHTML = "";
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      tbody.innerHTML = list.map((r, i) => {
+        const closing = r.closingBalance || 0;
+        const isdr    = closing >= 0;
+        const closingHtml = `<span class="${isdr ? "bal-dr" : "bal-cr"}">${fmt(Math.abs(closing))} ${isdr ? "DR" : "CR"}</span>`;
+        const count = (r.transactions || []).length;
+
+        return `<tr>
+          <td style="color:#94a3b8;font-size:0.78rem;">${i + 1}</td>
+          <td>
+            <p style="font-weight:600;">${r.debtorName || "—"}</p>
+            ${r.debtorCompany ? `<p style="font-size:0.75rem;color:#64748b;">${r.debtorCompany}</p>` : ""}
+            ${r.debtorPan ? `<p style="font-size:0.73rem;color:#94a3b8;">PAN: ${r.debtorPan}</p>` : ""}
+          </td>
+          <td style="color:#64748b;font-size:0.82rem;">${r.debtorPan || "—"}</td>
+          <td style="font-weight:600;">${fmt(r.openingBalance)} <span style="font-size:0.7rem;color:#94a3b8;">DR</span></td>
+          <td class="bal-dr">${fmt(r.totalDebit)}</td>
+          <td class="bal-cr">${fmt(r.totalCredit)}</td>
+          <td>${closingHtml}</td>
+          <td>
+            <span style="background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;
+              border-radius:5px;padding:2px 9px;font-size:0.75rem;font-weight:600;">
+              ${count} entr${count !== 1 ? "ies" : "y"}
+            </span>
+          </td>
+          <td>
+            <a href="purchaserecord-detail.html?id=${r._id}" class="btn-outline text-xs px-3 py-1">
+              View <i class="fa fa-arrow-right"></i>
+            </a>
+          </td>
+        </tr>`;
+      }).join("");
+    }
+
+    function showSkeletons() {
+      document.getElementById("tableBody").innerHTML =
+        Array(5).fill(
+          `<tr>${Array(9).fill(`<td><div class="skeleton h-4 w-20"></div></td>`).join("")}</tr>`
+        ).join("");
+    }
+
+    // ── MODAL ─────────────────────────────────────
+    function openModal() {
+      resetModal();
+      document.getElementById("addModal").classList.add("active");
+    }
+    function closeModal()           { document.getElementById("addModal").classList.remove("active"); }
+    function closeModalOnOverlay(e) { if (e.target === document.getElementById("addModal")) closeModal(); }
+
+    function resetModal() {
+      ["m_debtor","m_openingBalance","m_refNo","m_clientName","m_description","m_amount","m_bank"]
+        .forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+      document.getElementById("m_date").value = new Date().toISOString().split("T")[0];
+      document.getElementById("m_date").classList.add("has-value");
+      document.getElementById("m_debtorStatus").innerHTML = "";
+      document.getElementById("m_debtorStatus").className = "debtor-status";
+      document.getElementById("m_openingWrap").style.display = "none";
+      document.getElementById("m_debtorDropdown").style.display = "none";
+      selectedDebtor = null;
+      setToggle("cr");
+    }
+
+    // ── DEBTOR AUTOCOMPLETE ───────────────────────
+    function handleDebtorInput() {
+      const val = document.getElementById("m_debtor").value.trim();
+      clearTimeout(debtorTimer);
+      setDebtorStatus("", "");
+      document.getElementById("m_openingWrap").style.display = "none";
+      selectedDebtor = null;
+
+      if (!val) {
+        hideDropdown();
+        return;
+      }
+
+      // Filter sundry debtors by typed value
+      const matches = sundryDebtors.filter(s =>
+        (s.contactPerson || "").toLowerCase().includes(val.toLowerCase()) ||
+        (s.companyName   || "").toLowerCase().includes(val.toLowerCase())
+      );
+
+      showDropdown(matches, val);
+      debtorTimer = setTimeout(() => validateDebtor(val), 500);
+    }
+
+    function showDropdown(matches, query) {
+      const dd = document.getElementById("m_debtorDropdown");
+      if (!matches.length) { dd.style.display = "none"; return; }
+      dd.style.display = "block";
+      dd.innerHTML = matches.map(s => {
+        const name = s.contactPerson || s.companyName || "";
+        return `<div onclick="selectDebtor(${JSON.stringify(s).replace(/"/g,'&quot;')})"
+          style="padding:10px 14px;cursor:pointer;font-size:0.87rem;border-bottom:1px solid #f1f5f9;
+                 transition:background 0.15s;"
+          onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'">
+          <span style="font-weight:600;">${name}</span>
+          ${s.companyName && s.contactPerson ? `<span style="color:#94a3b8;font-size:0.78rem;margin-left:6px;">${s.companyName}</span>` : ""}
+          <span style="float:right;font-size:0.72rem;background:#eff6ff;color:#2563eb;
+            border-radius:4px;padding:1px 7px;border:1px solid #bfdbfe;">Debtor</span>
+        </div>`;
+      }).join("");
+    }
+
+    function hideDropdown() {
+      document.getElementById("m_debtorDropdown").style.display = "none";
+    }
+
+    function selectDebtor(s) {
+      selectedDebtor = s;
+      document.getElementById("m_debtor").value = s.contactPerson || s.companyName || "";
+      hideDropdown();
+      validateDebtor(document.getElementById("m_debtor").value);
+    }
+
+    async function validateDebtor(name) {
+      if (!name) return;
+
+      // 1. Must exist in sundry debtors
+      const inSundry = sundryDebtors.find(s =>
+        (s.contactPerson || "").toLowerCase() === name.toLowerCase() ||
+        (s.companyName   || "").toLowerCase() === name.toLowerCase()
+      );
+
+      if (!inSundry) {
+        setDebtorStatus("invalid", '<i class="fa fa-times-circle"></i> Debtor not found in Sundry Debtors list.');
+        document.getElementById("m_openingWrap").style.display = "none";
+        return;
+      }
+
+      selectedDebtor = inSundry;
+
+      // 2. Check if already in purchase records
+      const existing = allRecords.find(r =>
+        (r.debtorName || "").toLowerCase() === (inSundry.contactPerson || "").toLowerCase()
+      );
+
+      if (existing) {
+        setDebtorStatus("valid",
+          `<i class="fa fa-check-circle"></i> <strong>${inSundry.contactPerson}</strong> — existing ledger found (${(existing.transactions||[]).length} entries).`
+        );
+        document.getElementById("m_openingWrap").style.display = "none";
+      } else {
+        setDebtorStatus("warning",
+          `<i class="fa fa-exclamation-circle"></i> <strong>${inSundry.contactPerson}</strong> — new debtor. Please enter an opening balance below.`
+        );
+        document.getElementById("m_openingWrap").style.display = "block";
+      }
+    }
+
+    function setDebtorStatus(type, html) {
+      const el = document.getElementById("m_debtorStatus");
+      el.className = "debtor-status" + (type ? " " + type : "");
+      el.innerHTML = html;
+    }
+
+    // ── CR / DR TOGGLE ────────────────────────────
+    function setToggle(type) {
+      document.getElementById("m_entryType").value = type;
+      document.getElementById("m_btn_cr").className = "toggle-opt" + (type === "cr" ? " active-cr" : "");
+      document.getElementById("m_btn_dr").className = "toggle-opt" + (type === "dr" ? " active-dr" : "");
+    }
+
+    // ── SUBMIT ────────────────────────────────────
+    async function submitEntry() {
+      const debtorVal = document.getElementById("m_debtor").value.trim();
+      const date      = document.getElementById("m_date").value;
+      const amount    = document.getElementById("m_amount").value;
+      const entryType = document.getElementById("m_entryType").value;
+
+      if (!debtorVal)  { showToast("Debtor name is required.", false); return; }
+      if (!date)       { showToast("Date is required.", false); return; }
+      if (!amount)     { showToast("Amount is required.", false); return; }
+
+      const statusEl = document.getElementById("m_debtorStatus");
+      if (statusEl.classList.contains("invalid")) {
+        showToast("Please select a valid debtor from the Sundry Debtors list.", false); return;
+      }
+
+      // Check if opening balance is needed
+      const isNew = document.getElementById("m_openingWrap").style.display !== "none";
+      const openingBalance = isNew ? (parseFloat(document.getElementById("m_openingBalance").value) || 0) : null;
+
+      const payload = {
+        debtorName:      selectedDebtor?.contactPerson || debtorVal,
+        debtorCompany:   selectedDebtor?.companyName   || "",
+        debtorPan:       selectedDebtor?.panVatGst     || "",
+        debtorAddress:   selectedDebtor?.address       || "",
+        debtorPhone:     selectedDebtor?.phone         || "",
+        debtorEmail:     selectedDebtor?.email         || "",
+        openingBalance:  isNew ? openingBalance : undefined,
+        transaction: {
+          date,
+          refNo:       document.getElementById("m_refNo").value.trim(),
+          clientName:  document.getElementById("m_clientName").value.trim(),
+          description: document.getElementById("m_description").value.trim(),
+          amount:      parseFloat(amount) || 0,
+          bank:        document.getElementById("m_bank").value.trim(),
+          type:        entryType,
+        }
+      };
+
+      try {
+        const res = await axios.post(API, payload, { headers: authHeaders() });
+        if (res.data.success) {
+          showToast("Entry saved! ✓");
+          closeModal();
+          fetchRecords();
+        } else {
+          showToast(res.data.message || "Failed to save.", false);
+        }
+      } catch { showToast("Error saving entry.", false); }
+    }
+
+    // ── TOAST ─────────────────────────────────────
+    function showToast(msg, success = true) {
+      const e = document.querySelector(".toast"); if (e) e.remove();
+      const t = document.createElement("div");
+      t.className = `toast ${success ? "toast-success" : "toast-error"}`;
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 3000);
+    }
+
+    // Close dropdown on outside click
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#m_debtor") && !e.target.closest("#m_debtorDropdown")) {
+        hideDropdown();
+      }
+    });
+  </script>
+</body>
+</html>

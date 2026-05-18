@@ -107,7 +107,7 @@ export const updateSundry = async (req, res) => {
     const entry = await Sundry.findByIdAndUpdate(
       req.params.id,
       { $set: req.body },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
 
     if (!entry) {

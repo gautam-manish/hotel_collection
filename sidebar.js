@@ -259,17 +259,17 @@
   sidebar.id = "sidebar";
 
   const links = [
+    { icon: "📑", label: "Sundry </br>Debtors/Creditors", href: "sundry.html" },
+    { icon: "📖", label: "Bookings", href: "bookings.html" },
+    { icon: "🧾", label: "Invoice",         href: "invoices.html" },
+    { icon: "📈", label: "Sales Record", href: "salesrecord.html" },
     { icon: "🏨", label: "View Hotels",   href: "index.html" },
     { icon: "➕", label: "Add Hotel",      href: "add-hotel.html" },
     { icon: "🧾", label: "Vouchers",       href: "voucher.html" },
     { icon: "📦", label: "Package Cost",   href: "package-cost.html" },
     { icon: "📋", label: "Reservations",   href: "reservations.html" },
-    { icon: "🧾", label: "Invoice",         href: "invoices.html" },
     { icon: "💵", label: "Cash Receipt",   href: "cash-receipt.html" },
     { icon: "🧮", label: "Allowance/Expense </br>Calculator", href: "calculator-landing.html" },
-    { icon: "📒", label: "Ledger", href: "ledger.html" },
-    { icon: "📖", label: "Bookings", href: "bookings.html" },
-    { icon: "📑", label: "Sundry </br>Debtors/Creditors", href: "sundry.html" },
   ];
 
   const currentPage = window.location.pathname.split("/").pop() || "index.html";

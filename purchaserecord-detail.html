@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Purchase Record Detail | ASA</title>
+  <script>if (!localStorage.getItem("token")) window.location.replace("login.html");</script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared-theme.css" />
+  <style>
+    .floating label { background: white; }
+    .modal-box .floating label { background: white; }
+
+    /* ── Toggle Cr/Dr ── */
+    .toggle-group { display: flex; border: 1.5px solid #e2e8f0; border-radius: 10px; overflow: hidden; }
+    .toggle-opt {
+      flex: 1; padding: 9px 0; text-align: center; font-size: 0.87rem; font-weight: 700;
+      cursor: pointer; transition: all 0.18s; border: none; background: white; color: #94a3b8;
+    }
+    .toggle-opt.active-cr { background: #16a34a; color: white; }
+    .toggle-opt.active-dr { background: #ef4444; color: white; }
+
+    /* ── Ledger table ── */
+    .ledger-table { width: 100%; border-collapse: collapse; }
+    .ledger-table th {
+      text-align: left; padding: 10px 14px;
+      font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em;
+      color: #64748b; background: #f8fafc; font-weight: 700;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .ledger-table td {
+      padding: 11px 14px; font-size: 0.86rem;
+      border-bottom: 1px solid #f1f5f9; color: #1e293b;
+      vertical-align: top;
+    }
+    .ledger-table tr:last-child td { border-bottom: none; }
+    .ledger-table tr:hover td { background: #fafbff; }
+
+    /* Opening balance row */
+    .row-opening td { background: #fefce8 !important; font-style: italic; }
+
+    .bal-dr { color: #ef4444; font-weight: 700; }
+    .bal-cr { color: #16a34a; font-weight: 700; }
+    .amt-dr { color: #ef4444; font-weight: 600; }
+    .amt-cr { color: #16a34a; font-weight: 600; }
+
+    /* ── Amount bar ── */
+    .amount-bar {
+      display: grid; grid-template-columns: repeat(4,1fr);
+      gap: 1px; background: #e2e8f0; border-radius: 10px; overflow: hidden;
+    }
+    @media(max-width:640px) { .amount-bar { grid-template-columns: repeat(2,1fr); } }
+    .amount-cell { background: white; padding: 12px 14px; text-align: center; }
+    .amount-cell-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.07em; color: #94a3b8; font-weight: 700; margin-bottom: 3px; }
+    .amount-cell-val   { font-size: 1rem; font-weight: 800; }
+
+    /* ── PDF date range ── */
+    .pdf-strip {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    input[type=number]::-webkit-outer-spin-button,
+    input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  </style>
+</head>
+
+<body>
+  <main class="max-w-5xl mx-auto px-6 py-10">
+
+    <a href="purchaserecord.html" class="inline-flex items-center gap-2 text-sm mb-6 transition" style="color:#64748b;">
+      <i class="fa fa-arrow-left"></i> Back to Purchase Record
+    </a>
+
+    <div class="flex gap-3 mb-6 flex-wrap">
+      <button onclick="openAddModal()" class="btn-blue">
+        <i class="fa fa-plus"></i> Add Entry
+      </button>
+      <button onclick="openPdfModal()" class="btn-outline">
+        <i class="fa fa-file-pdf" style="color:#ef4444;"></i> Generate PDF Report
+      </button>
+    </div>
+
+    <!-- Detail content -->
+    <div id="content">
+      <div class="space-y-5">
+        <div class="skeleton h-8 w-64"></div>
+        <div class="card p-6 space-y-3">
+          ${Array(4).fill(`<div class="skeleton h-4 w-full"></div>`).join("")}
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ═══════════════════════════════════════════
+       ADD ENTRY MODAL
+  ════════════════════════════════════════════ -->
+  <div id="addModal" class="modal-overlay" onclick="closeAddOnOverlay(event)">
+    <div class="modal-box" style="max-width:560px;max-height:92vh;overflow-y:auto;">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="text-xl" style="color:#1e293b;">Add Transaction Entry</h3>
+        <button onclick="closeAddModal()"
+          style="color:#94a3b8;font-size:1.5rem;background:none;border:none;cursor:pointer;">✕</button>
+      </div>
+
+      <div class="space-y-4">
+        <p class="section-title">Transaction Details</p>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="floating">
+            <input class="input" id="a_date" type="date" placeholder=" "
+              onchange="this.classList.add('has-value')" />
+            <label>Date *</label>
+          </div>
+          <div class="floating">
+            <input class="input" id="a_refNo" type="text" placeholder=" " />
+            <label>Ref No / Bill No</label>
+          </div>
+          <div class="floating col-span-2">
+            <input class="input" id="a_clientName" type="text" placeholder=" " />
+            <label>Client / Guest Name</label>
+          </div>
+          <div class="floating col-span-2">
+            <textarea class="input" id="a_description" placeholder=" "
+              style="resize:none;height:80px;padding-top:18px;"></textarea>
+            <label>Description</label>
+          </div>
+          <div class="floating">
+            <input class="input" id="a_amount" type="number" placeholder=" " min="0" />
+            <label>Amount (Rs) *</label>
+          </div>
+          <div class="floating">
+            <input class="input" id="a_bank" type="text" placeholder=" " />
+            <label>Bank Name</label>
+          </div>
+        </div>
+
+        <p class="section-title mt-2">Entry Type *</p>
+        <div class="toggle-group">
+          <button type="button" class="toggle-opt active-cr" id="a_btn_cr" onclick="setAddToggle('cr')">
+            <i class="fa fa-arrow-down mr-1"></i> CR — Credit
+          </button>
+          <button type="button" class="toggle-opt" id="a_btn_dr" onclick="setAddToggle('dr')">
+            <i class="fa fa-arrow-up mr-1"></i> DR — Debit
+          </button>
+        </div>
+        <input type="hidden" id="a_entryType" value="cr" />
+
+        <div class="flex gap-3 pt-4">
+          <button onclick="submitAddEntry()" class="btn-blue flex-1">
+            <i class="fa fa-save"></i> Save Entry
+          </button>
+          <button onclick="closeAddModal()" class="btn-outline flex-1">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       PDF MODAL
+  ════════════════════════════════════════════ -->
+  <div id="pdfModal" class="modal-overlay" onclick="closePdfOnOverlay(event)">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="text-xl" style="color:#1e293b;">Generate PDF Report</h3>
+        <button onclick="closePdfModal()"
+          style="color:#94a3b8;font-size:1.5rem;background:none;border:none;cursor:pointer;">✕</button>
+      </div>
+      <div class="space-y-4">
+        <p class="section-title">Date Range (optional)</p>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="floating">
+            <input class="input" id="p_from" type="date" placeholder=" "
+              onchange="this.classList.add('has-value')" />
+            <label>From Date</label>
+          </div>
+          <div class="floating">
+            <input class="input" id="p_to" type="date" placeholder=" "
+              onchange="this.classList.add('has-value')" />
+            <label>To Date</label>
+          </div>
+        </div>
+        <p style="font-size:0.8rem;color:#94a3b8;">
+          Leave blank to include all transactions in the report.
+        </p>
+        <div class="flex gap-3 pt-2">
+          <button onclick="generatePdf()" class="btn-blue flex-1">
+            <i class="fa fa-file-pdf"></i> Generate PDF
+          </button>
+          <button onclick="closePdfModal()" class="btn-outline flex-1">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="sidebar.js"></script>
+  <script>
+    const API = "http://localhost:5000/api/purchaserecords";
+    const id  = new URLSearchParams(window.location.search).get("id");
+    let currentRecord = null;
+
+    function authHeaders() {
+      return {
+        "Authorization": "Bearer " + (localStorage.getItem("token") || ""),
+        "Content-Type": "application/json"
+      };
+    }
+
+    function fmt(n) {
+      return "Rs " + Number(n || 0).toLocaleString("en-IN",
+        { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    document.addEventListener("DOMContentLoaded", loadRecord);
+
+    // ── LOAD RECORD ───────────────────────────────
+    async function loadRecord() {
+      if (!id) {
+        document.getElementById("content").innerHTML = `<p style="color:red;">No record ID provided.</p>`;
+        return;
+      }
+      try {
+        const res  = await fetch(`${API}/${id}`, { headers: authHeaders() });
+        const data = await res.json();
+        if (data.success) {
+          currentRecord = data.data;
+          renderDetail(data.data);
+        } else {
+          document.getElementById("content").innerHTML = `<p style="color:red;">${data.message}</p>`;
+        }
+      } catch {
+        document.getElementById("content").innerHTML = `<p style="color:red;">Failed to load record.</p>`;
+      }
+    }
+
+    // ── RENDER ────────────────────────────────────
+    function row(label, value) {
+      return `<div class="detail-row">
+        <span class="detail-label">${label}</span>
+        <span class="detail-value">${value || "—"}</span>
+      </div>`;
+    }
+
+    function renderDetail(r) {
+      document.title = `${r.debtorName} | Purchase Record`;
+      const txns     = r.transactions || [];
+      const closing  = r.closingBalance || 0;
+      const isdr     = closing >= 0;
+
+      // Build running balance rows
+      let running = r.openingBalance || 0;
+      const txnRows = txns.map((t, i) => {
+        if (t.type === "dr") running += t.amount;
+        else                 running -= t.amount;
+
+        const runIsdr   = running >= 0;
+        const rowClass  = t.isOpening ? "row-opening" : (t.type === "dr" ? "row-dr" : "row-cr");
+
+        return `<tr class="${rowClass}">
+          <td style="color:#94a3b8;font-size:0.78rem;">${t.date || "—"}</td>
+          <td style="font-size:0.8rem;color:#64748b;">${t.refNo || "—"}</td>
+          <td>
+            <div style="font-size:0.84rem;">${t.description || (t.isOpening ? "Opening Balance" : "—")}</div>
+            ${t.clientName ? `<div style="font-size:0.74rem;color:#94a3b8;">${t.clientName}</div>` : ""}
+            ${t.bank       ? `<div style="font-size:0.74rem;color:#2563eb;">${t.bank}</div>`       : ""}
+          </td>
+          <td class="amt-dr">${t.type === "dr" ? fmt(t.amount) : "—"}</td>
+          <td class="amt-cr">${t.type === "cr" ? fmt(t.amount) : "—"}</td>
+          <td class="${runIsdr ? "bal-dr" : "bal-cr"}">${fmt(Math.abs(running))} ${runIsdr ? "DR" : "CR"}</td>
+        </tr>`;
+      }).join("");
+
+      document.getElementById("content").innerHTML = `
+        <!-- Header -->
+        <div class="flex items-start justify-between mb-6 flex-wrap gap-3">
+          <div>
+            <h2 class="text-3xl" style="color:#1e293b;">${r.debtorName}</h2>
+            ${r.debtorCompany ? `<p class="text-base mt-1" style="color:#475569;">${r.debtorCompany}</p>` : ""}
+            <p class="text-sm mt-1" style="color:#64748b;">
+              ${r.debtorPan ? `PAN: <strong>${r.debtorPan}</strong> &nbsp;·&nbsp;` : ""}
+              ${txns.length} transaction${txns.length !== 1 ? "s" : ""}
+            </p>
+          </div>
+          <span class="${isdr ? "bal-dr" : "bal-cr"}" style="font-size:1.1rem;">
+            ${fmt(Math.abs(closing))} ${isdr ? "DR" : "CR"}
+          </span>
+        </div>
+
+        <!-- Debtor Info Card -->
+        <div class="card p-6 mb-5">
+          <p class="section-title">Debtor Information</p>
+          ${row("Company", r.debtorCompany)}
+          ${row("PAN / VAT / GST", r.debtorPan)}
+          ${row("Address", r.debtorAddress)}
+          ${row("Phone", r.debtorPhone)}
+          ${row("Email", r.debtorEmail)}
+        </div>
+
+        <!-- Amount Summary -->
+        <div class="card p-6 mb-5">
+          <p class="section-title">Balance Summary</p>
+          <div class="amount-bar">
+            <div class="amount-cell">
+              <div class="amount-cell-label">Opening</div>
+              <div class="amount-cell-val bal-dr">${fmt(r.openingBalance)}</div>
+            </div>
+            <div class="amount-cell">
+              <div class="amount-cell-label">Total Debit</div>
+              <div class="amount-cell-val amt-dr">${fmt(r.totalDebit)}</div>
+            </div>
+            <div class="amount-cell">
+              <div class="amount-cell-label">Total Credit</div>
+              <div class="amount-cell-val amt-cr">${fmt(r.totalCredit)}</div>
+            </div>
+            <div class="amount-cell">
+              <div class="amount-cell-label">Closing</div>
+              <div class="amount-cell-val ${isdr ? "bal-dr" : "bal-cr"}">${fmt(Math.abs(closing))} ${isdr ? "DR" : "CR"}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ledger Table -->
+        <div class="card mb-5 overflow-hidden">
+          <div class="p-6 pb-0">
+            <p class="section-title">Ledger Transactions</p>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Ref / Voucher</th>
+                  <th>Description</th>
+                  <th>Debit</th>
+                  <th>Credit</th>
+                  <th>Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- Opening balance row -->
+                <tr class="row-opening">
+                  <td style="color:#94a3b8;font-size:0.78rem;">—</td>
+                  <td style="color:#94a3b8;font-size:0.8rem;">—</td>
+                  <td style="color:#854d0e;font-weight:600;">Opening Balance</td>
+                  <td class="amt-dr">${fmt(r.openingBalance)}</td>
+                  <td>—</td>
+                  <td class="bal-dr">${fmt(r.openingBalance)} DR</td>
+                </tr>
+                ${txnRows}
+              </tbody>
+              <tfoot>
+                <tr style="background:#f8fafc;border-top:2px solid #e2e8f0;">
+                  <td colspan="3" style="padding:11px 14px;font-weight:700;font-size:0.85rem;color:#1e293b;">
+                    TOTAL &nbsp;(${r.fiscalYear || "—"})
+                  </td>
+                  <td style="padding:11px 14px;font-weight:800;" class="amt-dr">${fmt(r.totalDebit)}</td>
+                  <td style="padding:11px 14px;font-weight:800;" class="amt-cr">${fmt(r.totalCredit)}</td>
+                  <td style="padding:11px 14px;font-weight:800;" class="${isdr ? "bal-dr" : "bal-cr"}">
+                    ${fmt(Math.abs(closing))} ${isdr ? "DR" : "CR"}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <a href="purchaserecord.html" class="btn-blue"><i class="fa fa-arrow-left"></i> Back</a>
+      `;
+    }
+
+    // ── ADD ENTRY MODAL ───────────────────────────
+    function openAddModal() {
+      document.getElementById("a_date").value = new Date().toISOString().split("T")[0];
+      document.getElementById("a_date").classList.add("has-value");
+      ["a_refNo","a_clientName","a_description","a_amount","a_bank"]
+        .forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+      setAddToggle("cr");
+      document.getElementById("addModal").classList.add("active");
+    }
+    function closeAddModal()       { document.getElementById("addModal").classList.remove("active"); }
+    function closeAddOnOverlay(e)  { if (e.target === document.getElementById("addModal")) closeAddModal(); }
+
+    function setAddToggle(type) {
+      document.getElementById("a_entryType").value = type;
+      document.getElementById("a_btn_cr").className = "toggle-opt" + (type === "cr" ? " active-cr" : "");
+      document.getElementById("a_btn_dr").className = "toggle-opt" + (type === "dr" ? " active-dr" : "");
+    }
+
+    async function submitAddEntry() {
+      const date   = document.getElementById("a_date").value;
+      const amount = document.getElementById("a_amount").value;
+      const type   = document.getElementById("a_entryType").value;
+
+      if (!date)   { showToast("Date is required.", false); return; }
+      if (!amount) { showToast("Amount is required.", false); return; }
+
+      const payload = {
+        transaction: {
+          date,
+          refNo:       document.getElementById("a_refNo").value.trim(),
+          clientName:  document.getElementById("a_clientName").value.trim(),
+          description: document.getElementById("a_description").value.trim(),
+          amount:      parseFloat(amount) || 0,
+          bank:        document.getElementById("a_bank").value.trim(),
+          type,
+        }
+      };
+
+      try {
+        const res = await axios.post(`${API}/${id}/transaction`, payload, { headers: authHeaders() });
+        if (res.data.success) {
+          showToast("Entry added! ✓");
+          closeAddModal();
+          currentRecord = res.data.data;
+          renderDetail(res.data.data);
+        } else {
+          showToast(res.data.message || "Failed to add entry.", false);
+        }
+      } catch { showToast("Error adding entry.", false); }
+    }
+
+    // ── PDF MODAL ─────────────────────────────────
+    function openPdfModal() {
+      document.getElementById("p_from").value = "";
+      document.getElementById("p_to").value   = "";
+      document.getElementById("pdfModal").classList.add("active");
+    }
+    function closePdfModal()      { document.getElementById("pdfModal").classList.remove("active"); }
+    function closePdfOnOverlay(e) { if (e.target === document.getElementById("pdfModal")) closePdfModal(); }
+
+    async function generatePdf() {
+      const from = document.getElementById("p_from").value;
+      const to   = document.getElementById("p_to").value;
+      let url = `${API}/${id}/pdf`;
+      const params = [];
+      if (from) params.push(`from=${from}`);
+      if (to)   params.push(`to=${to}`);
+      if (params.length) url += "?" + params.join("&");
+
+      showToast("Generating PDF...");
+      closePdfModal();
+
+      try {
+        const res = await fetch(url, {
+          headers: { "Authorization": "Bearer " + (localStorage.getItem("token") || "") }
+        });
+        if (!res.ok) { showToast("Failed to generate PDF.", false); return; }
+        const blob = await res.blob();
+        const link = document.createElement("a");
+        link.href  = URL.createObjectURL(blob);
+        link.download = `ledger-${currentRecord?.debtorName || id}.pdf`;
+        link.click();
+        showToast("PDF downloaded! ✓");
+      } catch { showToast("Error generating PDF.", false); }
+    }
+
+    // ── TOAST ─────────────────────────────────────
+    function showToast(msg, success = true) {
+      const e = document.querySelector(".toast"); if (e) e.remove();
+      const t = document.createElement("div");
+      t.className = `toast ${success ? "toast-success" : "toast-error"}`;
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 3000);
+    }
+  </script>
+</body>
+</html>
