@@ -263,6 +263,7 @@
     { icon: "📖", label: "Bookings", href: "bookings.html" },
     { icon: "🧾", label: "Invoice",         href: "invoices.html" },
     { icon: "📈", label: "Sales Record", href: "salesrecord.html" },
+    { icon: "📈", label: "Purchase Record", href: "purchaserecord.html" },
     { icon: "🏨", label: "View Hotels",   href: "index.html" },
     { icon: "➕", label: "Add Hotel",      href: "add-hotel.html" },
     { icon: "🧾", label: "Vouchers",       href: "voucher.html" },

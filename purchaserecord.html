@@ -242,11 +242,12 @@
     const API        = "http://localhost:5000/api/purchaserecords";
     const SUNDRY_API = "http://localhost:5000/api/sundry";
 
-    let allRecords    = [];
-    let sundryDebtors = [];   // full list of sundry debtors
-    let debtorTimer   = null;
-    let searchTimer   = null;
-    let selectedDebtor = null; // the matched sundry doc
+    let allRecords       = [];
+    let sundryDebtors    = [];
+    let dropdownMatches  = [];
+    let debtorTimer      = null;
+    let searchTimer      = null;
+    let selectedDebtor   = null;
 
     function authHeaders() {
       return {
@@ -258,6 +259,15 @@
     function fmt(n) {
       return "Rs " + Number(n || 0).toLocaleString("en-IN",
         { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function esc(s) {
+      if (s == null) return "";
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -285,6 +295,10 @@
       try {
         showSkeletons();
         const res  = await fetch(API, { headers: authHeaders() });
+        if (!res.ok) {
+          showToast("Failed to load records (" + res.status + ").", false);
+          return;
+        }
         const data = await res.json();
         if (data.success) {
           allRecords = data.data;
@@ -350,11 +364,11 @@
         return `<tr>
           <td style="color:#94a3b8;font-size:0.78rem;">${i + 1}</td>
           <td>
-            <p style="font-weight:600;">${r.debtorName || "—"}</p>
-            ${r.debtorCompany ? `<p style="font-size:0.75rem;color:#64748b;">${r.debtorCompany}</p>` : ""}
-            ${r.debtorPan ? `<p style="font-size:0.73rem;color:#94a3b8;">PAN: ${r.debtorPan}</p>` : ""}
+            <p style="font-weight:600;">${esc(r.debtorName) || "—"}</p>
+            ${r.debtorCompany ? `<p style="font-size:0.75rem;color:#64748b;">${esc(r.debtorCompany)}</p>` : ""}
+            ${r.debtorPan ? `<p style="font-size:0.73rem;color:#94a3b8;">PAN: ${esc(r.debtorPan)}</p>` : ""}
           </td>
-          <td style="color:#64748b;font-size:0.82rem;">${r.debtorPan || "—"}</td>
+          <td style="color:#64748b;font-size:0.82rem;">${esc(r.debtorPan) || "—"}</td>
           <td style="font-weight:600;">${fmt(r.openingBalance)} <span style="font-size:0.7rem;color:#94a3b8;">DR</span></td>
           <td class="bal-dr">${fmt(r.totalDebit)}</td>
           <td class="bal-cr">${fmt(r.totalCredit)}</td>
@@ -421,22 +435,23 @@
         (s.companyName   || "").toLowerCase().includes(val.toLowerCase())
       );
 
-      showDropdown(matches, val);
+      showDropdown(matches);
       debtorTimer = setTimeout(() => validateDebtor(val), 500);
     }
 
-    function showDropdown(matches, query) {
+    function showDropdown(matches) {
       const dd = document.getElementById("m_debtorDropdown");
+      dropdownMatches = matches;
       if (!matches.length) { dd.style.display = "none"; return; }
       dd.style.display = "block";
-      dd.innerHTML = matches.map(s => {
+      dd.innerHTML = matches.map((s, i) => {
         const name = s.contactPerson || s.companyName || "";
-        return `<div onclick="selectDebtor(${JSON.stringify(s).replace(/"/g,'&quot;')})"
+        return `<div onclick="selectDebtorByIndex(${i})"
           style="padding:10px 14px;cursor:pointer;font-size:0.87rem;border-bottom:1px solid #f1f5f9;
                  transition:background 0.15s;"
           onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'">
-          <span style="font-weight:600;">${name}</span>
-          ${s.companyName && s.contactPerson ? `<span style="color:#94a3b8;font-size:0.78rem;margin-left:6px;">${s.companyName}</span>` : ""}
+          <span style="font-weight:600;">${esc(name)}</span>
+          ${s.companyName && s.contactPerson ? `<span style="color:#94a3b8;font-size:0.78rem;margin-left:6px;">${esc(s.companyName)}</span>` : ""}
           <span style="float:right;font-size:0.72rem;background:#eff6ff;color:#2563eb;
             border-radius:4px;padding:1px 7px;border:1px solid #bfdbfe;">Debtor</span>
         </div>`;
@@ -445,6 +460,10 @@
 
     function hideDropdown() {
       document.getElementById("m_debtorDropdown").style.display = "none";
+    }
+
+    function selectDebtorByIndex(i) {
+      if (dropdownMatches[i]) selectDebtor(dropdownMatches[i]);
     }
 
     function selectDebtor(s) {
@@ -550,7 +569,10 @@
         } else {
           showToast(res.data.message || "Failed to save.", false);
         }
-      } catch { showToast("Error saving entry.", false); }
+      } catch (err) {
+        const msg = err.response?.data?.message || err.message || "Error saving entry.";
+        showToast(msg, false);
+      }
     }
 
     // ── TOAST ─────────────────────────────────────

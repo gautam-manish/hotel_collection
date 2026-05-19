@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -11,51 +11,140 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <link rel="stylesheet" href="shared-theme.css" />
   <style>
-    .floating label { background: white; }
-    .modal-box .floating label { background: white; }
+    .floating label {
+      background: white;
+    }
+
+    .modal-box .floating label {
+      background: white;
+    }
 
     /* ── Toggle Cr/Dr ── */
-    .toggle-group { display: flex; border: 1.5px solid #e2e8f0; border-radius: 10px; overflow: hidden; }
-    .toggle-opt {
-      flex: 1; padding: 9px 0; text-align: center; font-size: 0.87rem; font-weight: 700;
-      cursor: pointer; transition: all 0.18s; border: none; background: white; color: #94a3b8;
+    .toggle-group {
+      display: flex;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      overflow: hidden;
     }
-    .toggle-opt.active-cr { background: #16a34a; color: white; }
-    .toggle-opt.active-dr { background: #ef4444; color: white; }
+
+    .toggle-opt {
+      flex: 1;
+      padding: 9px 0;
+      text-align: center;
+      font-size: 0.87rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s;
+      border: none;
+      background: white;
+      color: #94a3b8;
+    }
+
+    .toggle-opt.active-cr {
+      background: #16a34a;
+      color: white;
+    }
+
+    .toggle-opt.active-dr {
+      background: #ef4444;
+      color: white;
+    }
 
     /* ── Ledger table ── */
-    .ledger-table { width: 100%; border-collapse: collapse; }
+    .ledger-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
     .ledger-table th {
-      text-align: left; padding: 10px 14px;
-      font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em;
-      color: #64748b; background: #f8fafc; font-weight: 700;
+      text-align: left;
+      padding: 10px 14px;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #64748b;
+      background: #f8fafc;
+      font-weight: 700;
       border-bottom: 1px solid #e2e8f0;
     }
+
     .ledger-table td {
-      padding: 11px 14px; font-size: 0.86rem;
-      border-bottom: 1px solid #f1f5f9; color: #1e293b;
+      padding: 11px 14px;
+      font-size: 0.86rem;
+      border-bottom: 1px solid #f1f5f9;
+      color: #1e293b;
       vertical-align: top;
     }
-    .ledger-table tr:last-child td { border-bottom: none; }
-    .ledger-table tr:hover td { background: #fafbff; }
+
+    .ledger-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .ledger-table tr:hover td {
+      background: #fafbff;
+    }
 
     /* Opening balance row */
-    .row-opening td { background: #fefce8 !important; font-style: italic; }
+    .row-opening td {
+      background: #fefce8 !important;
+      font-style: italic;
+    }
 
-    .bal-dr { color: #ef4444; font-weight: 700; }
-    .bal-cr { color: #16a34a; font-weight: 700; }
-    .amt-dr { color: #ef4444; font-weight: 600; }
-    .amt-cr { color: #16a34a; font-weight: 600; }
+    .bal-dr {
+      color: #ef4444;
+      font-weight: 700;
+    }
+
+    .bal-cr {
+      color: #16a34a;
+      font-weight: 700;
+    }
+
+    .amt-dr {
+      color: #ef4444;
+      font-weight: 600;
+    }
+
+    .amt-cr {
+      color: #16a34a;
+      font-weight: 600;
+    }
 
     /* ── Amount bar ── */
     .amount-bar {
-      display: grid; grid-template-columns: repeat(4,1fr);
-      gap: 1px; background: #e2e8f0; border-radius: 10px; overflow: hidden;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: #e2e8f0;
+      border-radius: 10px;
+      overflow: hidden;
     }
-    @media(max-width:640px) { .amount-bar { grid-template-columns: repeat(2,1fr); } }
-    .amount-cell { background: white; padding: 12px 14px; text-align: center; }
-    .amount-cell-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.07em; color: #94a3b8; font-weight: 700; margin-bottom: 3px; }
-    .amount-cell-val   { font-size: 1rem; font-weight: 800; }
+
+    @media(max-width:640px) {
+      .amount-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .amount-cell {
+      background: white;
+      padding: 12px 14px;
+      text-align: center;
+    }
+
+    .amount-cell-label {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #94a3b8;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .amount-cell-val {
+      font-size: 1rem;
+      font-weight: 800;
+    }
 
     /* ── PDF date range ── */
     .pdf-strip {
@@ -70,7 +159,9 @@
     }
 
     input[type=number]::-webkit-outer-spin-button,
-    input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    input[type=number]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+    }
   </style>
 </head>
 
@@ -117,8 +208,7 @@
         <p class="section-title">Transaction Details</p>
         <div class="grid grid-cols-2 gap-4">
           <div class="floating">
-            <input class="input" id="a_date" type="date" placeholder=" "
-              onchange="this.classList.add('has-value')" />
+            <input class="input" id="a_date" type="date" placeholder=" " onchange="this.classList.add('has-value')" />
             <label>Date *</label>
           </div>
           <div class="floating">
@@ -179,13 +269,11 @@
         <p class="section-title">Date Range (optional)</p>
         <div class="grid grid-cols-2 gap-4">
           <div class="floating">
-            <input class="input" id="p_from" type="date" placeholder=" "
-              onchange="this.classList.add('has-value')" />
+            <input class="input" id="p_from" type="date" placeholder=" " onchange="this.classList.add('has-value')" />
             <label>From Date</label>
           </div>
           <div class="floating">
-            <input class="input" id="p_to" type="date" placeholder=" "
-              onchange="this.classList.add('has-value')" />
+            <input class="input" id="p_to" type="date" placeholder=" " onchange="this.classList.add('has-value')" />
             <label>To Date</label>
           </div>
         </div>
@@ -205,7 +293,7 @@
   <script src="sidebar.js"></script>
   <script>
     const API = "http://localhost:5000/api/purchaserecords";
-    const id  = new URLSearchParams(window.location.search).get("id");
+    const id = new URLSearchParams(window.location.search).get("id");
     let currentRecord = null;
 
     function authHeaders() {
@@ -229,7 +317,7 @@
         return;
       }
       try {
-        const res  = await fetch(`${API}/${id}`, { headers: authHeaders() });
+        const res = await fetch(`${API}/${id}`, { headers: authHeaders() });
         const data = await res.json();
         if (data.success) {
           currentRecord = data.data;
@@ -252,18 +340,18 @@
 
     function renderDetail(r) {
       document.title = `${r.debtorName} | Purchase Record`;
-      const txns     = r.transactions || [];
-      const closing  = r.closingBalance || 0;
-      const isdr     = closing >= 0;
+      const txns = r.transactions || [];
+      const closing = r.closingBalance || 0;
+      const isdr = closing >= 0;
 
       // Build running balance rows
       let running = r.openingBalance || 0;
       const txnRows = txns.map((t, i) => {
         if (t.type === "dr") running += t.amount;
-        else                 running -= t.amount;
+        else running -= t.amount;
 
-        const runIsdr   = running >= 0;
-        const rowClass  = t.isOpening ? "row-opening" : (t.type === "dr" ? "row-dr" : "row-cr");
+        const runIsdr = running >= 0;
+        const rowClass = t.isOpening ? "row-opening" : (t.type === "dr" ? "row-dr" : "row-cr");
 
         return `<tr class="${rowClass}">
           <td style="color:#94a3b8;font-size:0.78rem;">${t.date || "—"}</td>
@@ -271,7 +359,7 @@
           <td>
             <div style="font-size:0.84rem;">${t.description || (t.isOpening ? "Opening Balance" : "—")}</div>
             ${t.clientName ? `<div style="font-size:0.74rem;color:#94a3b8;">${t.clientName}</div>` : ""}
-            ${t.bank       ? `<div style="font-size:0.74rem;color:#2563eb;">${t.bank}</div>`       : ""}
+            ${t.bank ? `<div style="font-size:0.74rem;color:#2563eb;">${t.bank}</div>` : ""}
           </td>
           <td class="amt-dr">${t.type === "dr" ? fmt(t.amount) : "—"}</td>
           <td class="amt-cr">${t.type === "cr" ? fmt(t.amount) : "—"}</td>
@@ -381,13 +469,13 @@
     function openAddModal() {
       document.getElementById("a_date").value = new Date().toISOString().split("T")[0];
       document.getElementById("a_date").classList.add("has-value");
-      ["a_refNo","a_clientName","a_description","a_amount","a_bank"]
+      ["a_refNo", "a_clientName", "a_description", "a_amount", "a_bank"]
         .forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
       setAddToggle("cr");
       document.getElementById("addModal").classList.add("active");
     }
-    function closeAddModal()       { document.getElementById("addModal").classList.remove("active"); }
-    function closeAddOnOverlay(e)  { if (e.target === document.getElementById("addModal")) closeAddModal(); }
+    function closeAddModal() { document.getElementById("addModal").classList.remove("active"); }
+    function closeAddOnOverlay(e) { if (e.target === document.getElementById("addModal")) closeAddModal(); }
 
     function setAddToggle(type) {
       document.getElementById("a_entryType").value = type;
@@ -396,21 +484,21 @@
     }
 
     async function submitAddEntry() {
-      const date   = document.getElementById("a_date").value;
+      const date = document.getElementById("a_date").value;
       const amount = document.getElementById("a_amount").value;
-      const type   = document.getElementById("a_entryType").value;
+      const type = document.getElementById("a_entryType").value;
 
-      if (!date)   { showToast("Date is required.", false); return; }
+      if (!date) { showToast("Date is required.", false); return; }
       if (!amount) { showToast("Amount is required.", false); return; }
 
       const payload = {
         transaction: {
           date,
-          refNo:       document.getElementById("a_refNo").value.trim(),
-          clientName:  document.getElementById("a_clientName").value.trim(),
+          refNo: document.getElementById("a_refNo").value.trim(),
+          clientName: document.getElementById("a_clientName").value.trim(),
           description: document.getElementById("a_description").value.trim(),
-          amount:      parseFloat(amount) || 0,
-          bank:        document.getElementById("a_bank").value.trim(),
+          amount: parseFloat(amount) || 0,
+          bank: document.getElementById("a_bank").value.trim(),
           type,
         }
       };
@@ -431,19 +519,19 @@
     // ── PDF MODAL ─────────────────────────────────
     function openPdfModal() {
       document.getElementById("p_from").value = "";
-      document.getElementById("p_to").value   = "";
+      document.getElementById("p_to").value = "";
       document.getElementById("pdfModal").classList.add("active");
     }
-    function closePdfModal()      { document.getElementById("pdfModal").classList.remove("active"); }
+    function closePdfModal() { document.getElementById("pdfModal").classList.remove("active"); }
     function closePdfOnOverlay(e) { if (e.target === document.getElementById("pdfModal")) closePdfModal(); }
 
     async function generatePdf() {
       const from = document.getElementById("p_from").value;
-      const to   = document.getElementById("p_to").value;
+      const to = document.getElementById("p_to").value;
       let url = `${API}/${id}/pdf`;
       const params = [];
       if (from) params.push(`from=${from}`);
-      if (to)   params.push(`to=${to}`);
+      if (to) params.push(`to=${to}`);
       if (params.length) url += "?" + params.join("&");
 
       showToast("Generating PDF...");
@@ -456,7 +544,7 @@
         if (!res.ok) { showToast("Failed to generate PDF.", false); return; }
         const blob = await res.blob();
         const link = document.createElement("a");
-        link.href  = URL.createObjectURL(blob);
+        link.href = URL.createObjectURL(blob);
         link.download = `ledger-${currentRecord?.debtorName || id}.pdf`;
         link.click();
         showToast("PDF downloaded! ✓");
@@ -474,4 +562,5 @@
     }
   </script>
 </body>
+
 </html>

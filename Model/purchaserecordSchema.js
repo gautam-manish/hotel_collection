@@ -128,7 +128,7 @@ const purchaseRecordSchema = new mongoose.Schema(
 );
 
 // ── Pre-save: recalculate totals from transactions ───────────────────────────
-purchaseRecordSchema.pre("save", function (next) {
+purchaseRecordSchema.pre("save", function () {
   let dr = 0;
   let cr = 0;
   (this.transactions || []).forEach((t) => {
@@ -139,7 +139,6 @@ purchaseRecordSchema.pre("save", function (next) {
   this.totalCredit   = cr;
   // closingBalance: openingBalance (always DR) + all DR entries - all CR entries
   this.closingBalance = (this.openingBalance || 0) + dr - cr;
-  next();
 });
 
 const PurchaseRecord = mongoose.model("PurchaseRecord", purchaseRecordSchema);
