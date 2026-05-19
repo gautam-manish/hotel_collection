@@ -703,7 +703,10 @@
 
       html2pdf().set(opt).from(element).save().then(() => {
         element.style.display = "none";
-        showToast("PDF downloaded! ✓");
+        showToast("PDF downloaded!");
+      }).catch(() => {
+        element.style.display = "none";
+        showToast("Failed to generate PDF.", false);
       });
     }
   </script>
