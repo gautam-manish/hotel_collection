@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -8,6 +8,7 @@
   <script>if (!localStorage.getItem("token")) window.location.replace("login.html");</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <link rel="stylesheet" href="shared-theme.css" />
   <style>
@@ -525,30 +526,151 @@
     function closePdfModal() { document.getElementById("pdfModal").classList.remove("active"); }
     function closePdfOnOverlay(e) { if (e.target === document.getElementById("pdfModal")) closePdfModal(); }
 
-    async function generatePdf() {
-      const from = document.getElementById("p_from").value;
-      const to = document.getElementById("p_to").value;
-      let url = `${API}/${id}/pdf`;
-      const params = [];
-      if (from) params.push(`from=${from}`);
-      if (to) params.push(`to=${to}`);
-      if (params.length) url += "?" + params.join("&");
+    // ── GENERATE PDF USING html2pdf.js ────────────
+    function generatePdf() {
+      if (!currentRecord) {
+        showToast("No record loaded yet.", false);
+        return;
+      }
 
-      showToast("Generating PDF...");
+      const r = currentRecord;
+      const fromDate = document.getElementById("p_from").value;
+      const toDate = document.getElementById("p_to").value;
       closePdfModal();
+      showToast("Generating PDF...");
 
-      try {
-        const res = await fetch(url, {
-          headers: { "Authorization": "Bearer " + (localStorage.getItem("token") || "") }
-        });
-        if (!res.ok) { showToast("Failed to generate PDF.", false); return; }
-        const blob = await res.blob();
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(blob);
-        link.download = `ledger-${currentRecord?.debtorName || id}.pdf`;
-        link.click();
+      // Filter transactions by date range
+      const txns = (r.transactions || []).filter(t => {
+        if (fromDate && t.date && t.date < fromDate) return false;
+        if (toDate && t.date && t.date > toDate) return false;
+        return true;
+      });
+
+      // Calculate totals
+      const opening = Number(r.openingBalance) || 0;
+      let totalDr = 0, totalCr = 0;
+      txns.forEach(t => {
+        if (t.type === "dr") totalDr += Number(t.amount) || 0;
+        else totalCr += Number(t.amount) || 0;
+      });
+      const closingBal = opening + totalDr - totalCr;
+      const closingIsdr = closingBal >= 0;
+
+      // Build transaction rows HTML
+      let running = opening;
+      const txnRowsHtml = txns.map((t, i) => {
+        if (t.type === "dr") running += Number(t.amount) || 0;
+        else running -= Number(t.amount) || 0;
+        const ri = running >= 0;
+        return `<tr>
+          <td style="padding:6px 10px;border:1px solid #000;font-size:11px;">${t.date || "—"}</td>
+          <td style="padding:6px 10px;border:1px solid #000;font-size:11px;">${t.refNo || "—"}</td>
+          <td style="padding:6px 10px;border:1px solid #000;font-size:11px;">
+            ${t.description || "—"}${t.clientName ? "<br><small>" + t.clientName + "</small>" : ""}${t.bank ? "<br><small>" + t.bank + "</small>" : ""}
+          </td>
+          <td style="padding:6px 10px;border:1px solid #000;font-size:11px;text-align:right;">${t.type === "dr" ? fmt(t.amount) : "—"}</td>
+          <td style="padding:6px 10px;border:1px solid #000;font-size:11px;text-align:right;">${t.type === "cr" ? fmt(t.amount) : "—"}</td>
+          <td style="padding:6px 10px;border:1px solid #000;font-size:11px;text-align:right;font-weight:700;">${fmt(Math.abs(running))} ${ri ? "DR" : "CR"}</td>
+        </tr>`;
+      }).join("");
+
+      // Build full PDF content
+      const pdfContent = `
+        <div style="font-family:Arial,Helvetica,sans-serif;padding:20px;color:#000;background:#fff;width:100%;">
+          <!-- Header -->
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <img src="https://i.ibb.co/bRJr7nNM/images.png" style="height:80px;" crossorigin="anonymous" />
+            <div style="text-align:right;font-size:13px;">
+              <p style="font-weight:600;margin:0;">Aspiration Asia Trekking and Expedition Pvt Ltd.</p>
+              <p style="margin:0;">Bhaktapur Durbar Square - Kathmandu, Nepal</p>
+              <p style="margin:0;">Web: www.aspirationasia.com</p>
+              <p style="margin:0;">Email: sales@aspirationasia.com / reservations@aspirationasia.com</p>
+              <p style="margin:0;">Contact: +977-982761738 / +977-9851021924</p>
+            </div>
+          </div>
+          <hr style="border:none;border-top:1.5px solid #000;margin:6px 0 14px;" />
+
+          <!-- Meta Info -->
+          <div style="display:flex;justify-content:space-between;margin-bottom:14px;">
+            <div style="font-size:11px;line-height:1.8;">
+              <div style="font-weight:700;">LEDGER BALANCE REPORT : SUNDRY DEBTORS</div>
+              <div>FISCAL YEAR : ${r.fiscalYear || "2082/2083"}</div>
+              <div>NAME : ${(r.debtorCompany || r.debtorName || "").toUpperCase()}</div>
+              <div>PAN : ${r.debtorPan || ""}</div>
+              <div>PHONE : ${r.debtorPhone || ""}</div>
+              <div>ADDRESS : ${r.debtorAddress || ""}</div>
+            </div>
+            <table style="border-collapse:collapse;font-size:11px;">
+              <tr><td style="border:1px solid #000;padding:5px 8px;font-weight:700;">Opening</td><td style="border:1px solid #000;padding:5px 8px;text-align:right;font-weight:700;">${fmt(opening)}</td><td style="border:1px solid #000;padding:5px 8px;font-weight:900;">DR</td></tr>
+              <tr><td style="border:1px solid #000;padding:5px 8px;font-weight:700;">Debit</td><td style="border:1px solid #000;padding:5px 8px;text-align:right;font-weight:700;">${fmt(opening + totalDr)}</td><td style="border:1px solid #000;padding:5px 8px;"></td></tr>
+              <tr><td style="border:1px solid #000;padding:5px 8px;font-weight:700;">Credit</td><td style="border:1px solid #000;padding:5px 8px;text-align:right;font-weight:700;">${fmt(totalCr)}</td><td style="border:1px solid #000;padding:5px 8px;"></td></tr>
+              <tr><td style="border:1px solid #000;padding:5px 8px;font-weight:700;">Closing</td><td style="border:1px solid #000;padding:5px 8px;text-align:right;font-weight:700;">${fmt(Math.abs(closingBal))}</td><td style="border:1px solid #000;padding:5px 8px;font-weight:900;">${closingIsdr ? "DR" : "CR"}</td></tr>
+            </table>
+          </div>
+
+          <!-- Ledger Table -->
+          <table style="width:100%;border-collapse:collapse;font-size:11px;">
+            <thead>
+              <tr>
+                <th style="padding:8px 10px;border:1px solid #000;font-size:10px;text-transform:uppercase;background:#fff;color:#000;">Date</th>
+                <th style="padding:8px 10px;border:1px solid #000;font-size:10px;text-transform:uppercase;background:#fff;color:#000;">Ref / Voucher</th>
+                <th style="padding:8px 10px;border:1px solid #000;font-size:10px;text-transform:uppercase;background:#fff;color:#000;">Description</th>
+                <th style="padding:8px 10px;border:1px solid #000;font-size:10px;text-transform:uppercase;text-align:right;background:#fff;color:#000;">Debit</th>
+                <th style="padding:8px 10px;border:1px solid #000;font-size:10px;text-transform:uppercase;text-align:right;background:#fff;color:#000;">Credit</th>
+                <th style="padding:8px 10px;border:1px solid #000;font-size:10px;text-transform:uppercase;text-align:right;background:#fff;color:#000;">Balance</th>
+              </tr>
+            </thead>
+            <tbody>
+              <!-- Opening Balance Row -->
+              <tr>
+                <td style="padding:6px 10px;border:1px solid #000;font-size:11px;">—</td>
+                <td style="padding:6px 10px;border:1px solid #000;font-size:11px;">—</td>
+                <td style="padding:6px 10px;border:1px solid #000;font-size:11px;font-weight:600;">Opening Balance</td>
+                <td style="padding:6px 10px;border:1px solid #000;font-size:11px;text-align:right;">${fmt(r.openingBalance)}</td>
+                <td style="padding:6px 10px;border:1px solid #000;font-size:11px;text-align:right;">—</td>
+                <td style="padding:6px 10px;border:1px solid #000;font-size:11px;text-align:right;font-weight:700;">${fmt(r.openingBalance)} DR</td>
+              </tr>
+              ${txnRowsHtml}
+            </tbody>
+            <tfoot>
+              <tr style="border-top:2px solid #000;">
+                <td colspan="3" style="padding:8px 10px;border:1px solid #000;font-size:11px;font-weight:700;">TOTAL (${r.fiscalYear || "—"})</td>
+                <td style="padding:8px 10px;border:1px solid #000;font-size:11px;font-weight:800;text-align:right;">${fmt(totalDr)}</td>
+                <td style="padding:8px 10px;border:1px solid #000;font-size:11px;font-weight:800;text-align:right;">${fmt(totalCr)}</td>
+                <td style="padding:8px 10px;border:1px solid #000;font-size:11px;font-weight:800;text-align:right;">${fmt(Math.abs(closingBal))} ${closingIsdr ? "DR" : "CR"}</td>
+              </tr>
+            </tfoot>
+          </table>
+
+          <!-- Footer -->
+          <div style="margin-top:30px;padding-top:12px;border-top:1px solid #000;display:flex;justify-content:space-between;font-size:10px;">
+            <span>Generated on: ${new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</span>
+            <span>Aspiration Asia Trekking and Expedition Pvt Ltd.</span>
+          </div>
+        </div>
+      `;
+
+      // Create a temporary container for html2pdf
+      const container = document.createElement("div");
+      container.innerHTML = pdfContent;
+      document.body.appendChild(container);
+
+      const opt = {
+        margin: [10, 10, 10, 10],
+        filename: `purchase-ledger-${r.debtorName || "record"}.pdf`,
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, letterRendering: true },
+        jsPDF: { unit: "mm", format: "a4", orientation: "landscape" },
+        pagebreak: { mode: ["avoid-all", "css", "legacy"] }
+      };
+
+      html2pdf().set(opt).from(container).save().then(() => {
+        document.body.removeChild(container);
         showToast("PDF downloaded! ✓");
-      } catch { showToast("Error generating PDF.", false); }
+      }).catch(() => {
+        document.body.removeChild(container);
+        showToast("Error generating PDF.", false);
+      });
     }
 
     // ── TOAST ─────────────────────────────────────
