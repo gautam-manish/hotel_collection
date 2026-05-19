@@ -79,7 +79,10 @@
         <h2 class="text-3xl" style="color:#1e293b;">Purchase Record</h2>
         <p id="recordCount" class="text-sm mt-1" style="color:#64748b;">Loading...</p>
       </div>
-      <button onclick="openModal()" class="btn-blue"><i class="fa fa-plus"></i> Add Entry</button>
+      <div class="flex gap-3">
+        <button onclick="openModal()" class="btn-blue"><i class="fa fa-plus"></i> Add Entry</button>
+        <button onclick="generatePdf()" class="btn-outline"><i class="fa fa-file-pdf" style="color:#ef4444;"></i> Generate PDF</button>
+      </div>
     </div>
 
     <!-- Summary Strip -->
@@ -237,7 +240,47 @@
     </div>
   </div>
 
+  <!-- Hidden PDF content -->
+  <div id="pdfContent" style="display:none;padding:20px;font-family:Arial,sans-serif;width:100%;">
+    <!-- Company Header -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <img src="https://i.ibb.co/bRJr7nNM/images.png" style="height:80px;"/>
+      <div style="text-align:right;font-size:13px;">
+        <p style="font-weight:600;">Aspiration Asia Trekking and Expedition Pvt Ltd.</p>
+        <p>Bhaktapur Durbar Square - Kathmandu, Nepal</p>
+        <p>Web: www.aspirationasia.com</p>
+        <p>Email: sales@aspirationasia.com / reservations@aspirationasia.com</p>
+        <p>Contact: +977-982761738 / +977-9851021924</p>
+      </div>
+    </div>
+    <hr style="border:none;border-top:2px solid #1e293b;margin-bottom:15px;"/>
+    <h2 style="text-align:center;font-size:18px;font-weight:700;margin-bottom:5px;color:#1e293b;">Purchase Record</h2>
+    <p id="pdfDate" style="text-align:center;font-size:12px;color:#64748b;margin-bottom:15px;"></p>
+
+    <!-- Summary -->
+    <div id="pdfSummary" style="display:flex;justify-content:space-between;margin-bottom:18px;padding:10px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:12px;"></div>
+
+    <!-- Table -->
+    <table id="pdfTable" style="width:100%;border-collapse:collapse;font-size:11px;">
+      <thead>
+        <tr style="background:#1e293b;color:white;">
+          <th style="padding:8px 10px;text-align:left;border:1px solid #334155;">#</th>
+          <th style="padding:8px 10px;text-align:left;border:1px solid #334155;">Debtor</th>
+          <th style="padding:8px 10px;text-align:left;border:1px solid #334155;">PAN / VAT</th>
+          <th style="padding:8px 10px;text-align:right;border:1px solid #334155;">Opening Balance</th>
+          <th style="padding:8px 10px;text-align:right;border:1px solid #334155;">Total Debit</th>
+          <th style="padding:8px 10px;text-align:right;border:1px solid #334155;">Total Credit</th>
+          <th style="padding:8px 10px;text-align:right;border:1px solid #334155;">Closing Balance</th>
+          <th style="padding:8px 10px;text-align:center;border:1px solid #334155;">Entries</th>
+        </tr>
+      </thead>
+      <tbody id="pdfTableBody"></tbody>
+      <tfoot id="pdfTableFoot"></tfoot>
+    </table>
+  </div>
+
   <script src="sidebar.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script>
     const API        = "http://localhost:5000/api/purchaserecords";
     const SUNDRY_API = "http://localhost:5000/api/sundry";
@@ -591,6 +634,81 @@
         hideDropdown();
       }
     });
+
+    // ── GENERATE PDF ──────────────────────────────
+    function generatePdf() {
+      if (!allRecords.length) {
+        showToast("No records to export.", false);
+        return;
+      }
+
+      const element = document.getElementById("pdfContent");
+
+      // Set date
+      document.getElementById("pdfDate").textContent =
+        "Generated on: " + new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+
+      // Build summary
+      let totalDr = 0, totalCr = 0;
+      allRecords.forEach(r => { totalDr += r.totalDebit || 0; totalCr += r.totalCredit || 0; });
+      const net = totalDr - totalCr;
+      document.getElementById("pdfSummary").innerHTML = `
+        <span><strong>Total Debtors:</strong> ${allRecords.length}</span>
+        <span><strong>Total Debit:</strong> <span style="color:#ef4444;">${fmt(totalDr)}</span></span>
+        <span><strong>Total Credit:</strong> <span style="color:#16a34a;">${fmt(totalCr)}</span></span>
+        <span><strong>Net Balance:</strong> <span style="color:${net >= 0 ? '#ef4444' : '#16a34a'};">${fmt(Math.abs(net))} ${net >= 0 ? 'DR' : 'CR'}</span></span>
+      `;
+
+      // Build table rows
+      const tbody = document.getElementById("pdfTableBody");
+      tbody.innerHTML = allRecords.map((r, i) => {
+        const closing = r.closingBalance || 0;
+        const isdr = closing >= 0;
+        const count = (r.transactions || []).length;
+        const bgColor = i % 2 === 0 ? "#ffffff" : "#f8fafc";
+        return `<tr style="background:${bgColor};">
+          <td style="padding:7px 10px;border:1px solid #e2e8f0;">${i + 1}</td>
+          <td style="padding:7px 10px;border:1px solid #e2e8f0;font-weight:600;">${r.debtorName || "—"}${r.debtorCompany ? '<br><span style="font-size:10px;color:#64748b;">' + r.debtorCompany + '</span>' : ''}</td>
+          <td style="padding:7px 10px;border:1px solid #e2e8f0;">${r.debtorPan || "—"}</td>
+          <td style="padding:7px 10px;border:1px solid #e2e8f0;text-align:right;">${fmt(r.openingBalance)}</td>
+          <td style="padding:7px 10px;border:1px solid #e2e8f0;text-align:right;color:#ef4444;font-weight:600;">${fmt(r.totalDebit)}</td>
+          <td style="padding:7px 10px;border:1px solid #e2e8f0;text-align:right;color:#16a34a;font-weight:600;">${fmt(r.totalCredit)}</td>
+          <td style="padding:7px 10px;border:1px solid #e2e8f0;text-align:right;font-weight:700;color:${isdr ? '#ef4444' : '#16a34a'};">${fmt(Math.abs(closing))} ${isdr ? 'DR' : 'CR'}</td>
+          <td style="padding:7px 10px;border:1px solid #e2e8f0;text-align:center;">${count}</td>
+        </tr>`;
+      }).join("");
+
+      // Build table footer
+      document.getElementById("pdfTableFoot").innerHTML = `
+        <tr style="background:#f1f5f9;font-weight:700;">
+          <td colspan="4" style="padding:8px 10px;border:1px solid #e2e8f0;">TOTAL</td>
+          <td style="padding:8px 10px;border:1px solid #e2e8f0;text-align:right;color:#ef4444;">${fmt(totalDr)}</td>
+          <td style="padding:8px 10px;border:1px solid #e2e8f0;text-align:right;color:#16a34a;">${fmt(totalCr)}</td>
+          <td style="padding:8px 10px;border:1px solid #e2e8f0;text-align:right;color:${net >= 0 ? '#ef4444' : '#16a34a'};">${fmt(Math.abs(net))} ${net >= 0 ? 'DR' : 'CR'}</td>
+          <td style="padding:8px 10px;border:1px solid #e2e8f0;text-align:center;">${allRecords.reduce((s, r) => s + (r.transactions || []).length, 0)}</td>
+        </tr>
+      `;
+
+      // Show element for rendering
+      element.style.display = "block";
+
+      const opt = {
+        margin: [10, 10, 10, 10],
+        filename: `purchase-record-${new Date().toISOString().split("T")[0]}.pdf`,
+        image: { type: "jpeg", quality: 1 },
+        html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+        jsPDF: { unit: "mm", format: "a4", orientation: "landscape" },
+        pagebreak: { mode: ["avoid-all", "css", "legacy"] },
+      };
+
+      html2pdf().set(opt).from(element).save().then(() => {
+        element.style.display = "none";
+        showToast("PDF downloaded!");
+      }).catch(() => {
+        element.style.display = "none";
+        showToast("Failed to generate PDF.", false);
+      });
+    }
   </script>
 </body>
 </html>
