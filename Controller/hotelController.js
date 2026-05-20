@@ -7,7 +7,7 @@ import Hotel from "../Model/hotelSchema.js";
 // ─────────────────────────────────────────
 export const createHotel = async (req, res) => {
   try {
-    const { name, country, city, costPerRoom } = req.body;
+    const { name, country, city, costPerRoom, googleMapsLink } = req.body;
 
     // ── Duplicate Check ──────────────────────────
     const existingHotel = await Hotel.findOne({
@@ -24,7 +24,13 @@ export const createHotel = async (req, res) => {
     }
     // ─────────────────────────────────────────────
 
-    const hotel = await Hotel.create({ name, country, city, costPerRoom });
+    const hotel = await Hotel.create({
+      name,
+      country,
+      city,
+      googleMapsLink,
+      costPerRoom,
+    });
 
     res.status(201).json({
       success: true,
@@ -109,7 +115,6 @@ export const getHotelById = async (req, res) => {
 // ─────────────────────────────────────────
 export const updateHotel = async (req, res) => {
   try {
-
     // ── Empty Body Check ─────────────────────────
     if (Object.keys(req.body).length === 0) {
       return res.status(400).json({
@@ -141,7 +146,7 @@ export const updateHotel = async (req, res) => {
     const hotel = await Hotel.findByIdAndUpdate(
       req.params.id,
       { $set: req.body },
-      { returnDocument: 'after', runValidators: true }
+      { returnDocument: "after", runValidators: true },
     );
 
     if (!hotel) {

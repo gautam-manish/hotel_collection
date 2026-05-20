@@ -18,146 +18,321 @@
         rel="stylesheet" />
     <link rel="stylesheet" href="shared-theme.css" />
     <style>
-        .meal-row {
-            animation: fadeIn 0.2s ease;
+         .floating label {
+            background: white;
         }
 
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(-6px)
-            }
+        .modal-box .floating label {
+            background: white;
+        }
 
-            to {
-                opacity: 1;
-                transform: translateY(0)
-            }
+        .hotel-card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            padding: 1.25rem;
+            transition: border-color 0.2s, transform 0.2s;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+        }
+
+        .hotel-card:hover {
+            border-color: #bfdbfe;
+            transform: translateY(-2px);
+        }
+
+        .meal-tag {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 4px;
+            padding: 2px 8px;
+            font-size: 0.78rem;
+            color: #2563eb;
         }
     </style>
 </head>
 
-<body class="min-h-screen">
+<body>
+    <main class="max-w-5xl mx-auto px-6 py-10">
 
-    <main class="max-w-2xl mx-auto px-6 py-12">
-
-        <div class="mb-8">
-            <h2 class="text-3xl mb-1" style="color:#1e293b;">Add New Hotel</h2>
-            <p class="text-sm" style="color:#64748b;">Fill in the details below to register a new hotel.</p>
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
+            <div>
+                <h2 class="text-3xl" style="color:#1e293b;">All Hotels</h2>
+                <p id="hotelCount" class="text-sm mt-1" style="color:#64748b;">Loading...</p>
+            </div>
+            <button onclick="openAddModal()" class="btn-blue"><i class="fa fa-plus"></i> Add Hotel</button>
         </div>
 
-        <div class="card p-8 space-y-6">
-
-            <!-- Hotel Name -->
-            <div>
-                <label class="block text-sm font-medium mb-2" style="color:#2563eb;">Hotel Name</label>
-                <input id="hotelName" type="text" placeholder="e.g. Hotel Everest" class="input" />
+        <div class="card p-4 mb-6">
+            <div class="relative">
+                <input id="searchInput" type="text" placeholder="Search by hotel name..." class="input pr-10"
+                    oninput="handleSearch()" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2" style="color:#94a3b8;">🔍</span>
             </div>
+        </div>
 
-            <!-- Country & City -->
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-sm font-medium mb-2" style="color:#2563eb;">Country</label>
-                    <input id="country" type="text" placeholder="e.g. Nepal" class="input" />
-                </div>
-                <div>
-                    <label class="block text-sm font-medium mb-2" style="color:#2563eb;">City</label>
-                    <input id="city" type="text" placeholder="e.g. Kathmandu" class="input" />
-                </div>
-            </div>
+        <div id="hotelGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
 
-            <!-- Cost Per Room -->
-            <div>
-                <label class="block text-sm font-medium mb-3" style="color:#2563eb;">Cost Per Room</label>
-                <div id="mealPlanRows" class="space-y-3"></div>
-                <button onclick="addMealRow()" class="mt-3 flex items-center gap-2 text-sm transition"
-                    style="color:#2563eb;background:none;border:none;cursor:pointer;">
-                    <span class="text-xl leading-none">＋</span> Add Meal Plan
-                </button>
-            </div>
-
-            <!-- Actions -->
-            <div class="flex gap-3 pt-2">
-                <button onclick="saveHotel()" class="btn-blue flex-1">Save Hotel</button>
-                <button onclick="resetForm()" class="btn-outline flex-1">Reset</button>
-            </div>
-
+        <div id="emptyState" class="hidden text-center py-20">
+            <p class="text-5xl mb-4">🏨</p>
+            <p style="color:#64748b;">No hotels found.</p>
+            <button onclick="openAddModal()" class="btn-blue inline-flex mt-4 text-sm">Add your first hotel</button>
         </div>
     </main>
+
+    <!-- Add Modal (for creating a hotel on this page) -->
+    <div id="addModal" class="modal-overlay" onclick="closeAddModalOnOverlay(event)">
+        <div class="modal-box">
+            <div class="flex items-center justify-between mb-6">
+                <h3 class="text-xl" style="color:#1e293b;">Add Hotel</h3>
+                <button onclick="closeAddModal()"
+                    style="color:#94a3b8;font-size:1.5rem;background:none;border:none;cursor:pointer;">✕</button>
+            </div>
+            <div class="space-y-4">
+                <div class="floating"><input class="input" id="addName" type="text" placeholder=" " /><label>Hotel
+                        Name</label></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="floating"><input class="input" id="addCountry" type="text"
+                            placeholder=" " /><label>Country</label></div>
+                    <div class="floating"><input class="input" id="addCity" type="text"
+                            placeholder=" " /><label>City</label></div>
+                    <div class="floating col-span-2"><input class="input" id="addMapLink" type="text"
+                            placeholder=" " /><label>Google Maps Link</label></div>
+                </div>
+                <div>
+                    <p class="section-title">Cost Per Room</p>
+                    <div id="addMealRows" class="space-y-3"></div>
+                    <button onclick="addAddMealRow()"
+                        style="color:#2563eb;font-size:0.85rem;background:none;border:none;cursor:pointer;margin-top:8px;display:flex;align-items:center;gap:4px;">
+                        <span>＋</span> Add Meal Plan
+                    </button>
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button onclick="createHotel()" class="btn-blue flex-1">Create Hotel</button>
+                    <button onclick="closeAddModal()" class="btn-outline flex-1">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Modal -->
+    <div id="editModal" class="modal-overlay" onclick="closeEditModalOnOverlay(event)">
+        <div class="modal-box">
+            <div class="flex items-center justify-between mb-6">
+                <h3 class="text-xl" style="color:#1e293b;">Edit Hotel</h3>
+                <button onclick="closeEditModal()"
+                    style="color:#94a3b8;font-size:1.5rem;background:none;border:none;cursor:pointer;">✕</button>
+            </div>
+            <input type="hidden" id="editId" />
+            <div class="space-y-4">
+                <div class="floating"><input class="input" id="editName" type="text" placeholder=" " /><label>Hotel
+                        Name</label></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="floating"><input class="input" id="editCountry" type="text"
+                            placeholder=" " /><label>Country</label></div>
+                    <div class="floating"><input class="input" id="editCity" type="text"
+                            placeholder=" " /><label>City</label></div>
+                    <div class="floating col-span-2"><input class="input" id="editMapLink" type="text"
+                            placeholder=" " /><label>Google Maps Link</label></div>
+                </div>
+                <div>
+                    <p class="section-title">Cost Per Room</p>
+                    <div id="editMealRows" class="space-y-3"></div>
+                    <button onclick="addEditMealRow()"
+                        style="color:#2563eb;font-size:0.85rem;background:none;border:none;cursor:pointer;margin-top:8px;display:flex;align-items:center;gap:4px;">
+                        <span>＋</span> Add Meal Plan
+                    </button>
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button onclick="updateHotel()" class="btn-blue flex-1">Update Hotel</button>
+                    <button onclick="closeEditModal()" class="btn-outline flex-1">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <script src="sidebar.js"></script>
     <script>
         const API = "http://localhost:5000/api/hotels";
         const MEAL_PLANS = ["EP", "CP", "MAP", "AP", "JP"];
+        let searchTimeout = null;
 
-        function addMealRow(mealPlan = "", inrRate = "", usdRate = "") {
-            const container = document.getElementById("mealPlanRows");
+        async function fetchHotels(search = "") {
+            const url = search ? `${API}?search=${encodeURIComponent(search)}` : API;
+            try {
+                showSkeletons();
+                const res = await fetch(url);
+                const data = await res.json();
+                if (data.success) renderHotels(data.data);
+            } catch { showToast("Failed to load hotels.", false); }
+        }
+
+        function renderHotels(hotels) {
+            const grid = document.getElementById("hotelGrid");
+            const empty = document.getElementById("emptyState");
+            document.getElementById("hotelCount").textContent = `${hotels.length} hotel${hotels.length !== 1 ? "s" : ""} found`;
+            if (hotels.length === 0) { grid.innerHTML = ""; empty.classList.remove("hidden"); return; }
+            empty.classList.add("hidden");
+            grid.innerHTML = hotels.map(hotel => `
+                  <div class="hotel-card flex flex-col gap-4">
+                    <div>
+                      <h3 class="text-lg font-semibold" style="color:#1e293b;">${hotel.name}</h3>
+                      <p class="text-sm mt-1" style="color:#64748b;">📍 ${hotel.city}, ${hotel.country}</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                      ${hotel.costPerRoom.map(c => `<span class="meal-tag">${c.mealPlan}: ₹${c.inrRate} / $${c.usdRate}</span>`).join("")}
+                    </div>
+                    <div class="flex gap-2 mt-auto pt-2 border-t" style="border-color:#e2e8f0;">
+                      <button onclick='openEditModal(${JSON.stringify(hotel)})' class="btn-outline flex-1 text-sm">✏️ Edit</button>
+                      <button onclick="deleteHotel('${hotel._id}')" style="border:1px solid #fecaca;color:#ef4444;border-radius:0.5rem;padding:0.5rem 1rem;flex:1;font-size:0.85rem;background:transparent;cursor:pointer;transition:all 0.2s;" onmouseover="this.style.background='#ef4444';this.style.color='white'" onmouseout="this.style.background='transparent';this.style.color='#ef4444'">🗑 Delete</button>
+                    </div>
+                  </div>`).join("");
+        }
+
+        function showSkeletons() {
+            document.getElementById("hotelGrid").innerHTML = Array(6).fill(`
+                  <div class="hotel-card space-y-3">
+                    <div class="skeleton h-5 w-3/4"></div>
+                    <div class="skeleton h-4 w-1/2"></div>
+                    <div class="flex gap-2"><div class="skeleton h-6 w-12"></div><div class="skeleton h-6 w-12"></div></div>
+                    <div class="skeleton h-8 w-full"></div>
+                  </div>`).join("");
+        }
+
+        function handleSearch() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => fetchHotels(document.getElementById("searchInput").value.trim()), 400);
+        }
+
+        async function deleteHotel(id) {
+            if (!confirm("Are you sure you want to delete this hotel?")) return;
+            try {
+                const res = await fetch(`${API}/${id}`, { method: "DELETE" });
+                const data = await res.json();
+                if (data.success) { showToast("Hotel deleted! ✓"); fetchHotels(document.getElementById("searchInput").value.trim()); }
+                else showToast(data.message, false);
+            } catch { showToast("Failed to delete.", false); }
+        }
+
+        // --- Add modal helpers ---
+        function openAddModal() {
+            document.getElementById("addName").value = "";
+            document.getElementById("addCountry").value = "";
+            document.getElementById("addCity").value = "";
+            document.getElementById("addMapLink").value = "";
+            document.getElementById("addMealRows").innerHTML = "";
+            addAddMealRow();
+            document.getElementById("addModal").classList.add("active");
+        }
+        function closeAddModal() { document.getElementById("addModal").classList.remove("active"); }
+        function closeAddModalOnOverlay(e) { if (e.target === document.getElementById("addModal")) closeAddModal(); }
+
+        function addAddMealRow(mealPlan = "", inrRate = "", usdRate = "") {
+            const container = document.getElementById("addMealRows");
             const row = document.createElement("div");
-            row.className = "meal-row";
+            row.className = "flex items-center gap-3";
             row.innerHTML = `
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:12px;align-items:center;">
-          <select class="input meal-plan-select">
-            <option value="" disabled ${!mealPlan ? "selected" : ""}>Select Plan</option>
-            ${MEAL_PLANS.map(p => `<option value="${p}" ${p === mealPlan ? "selected" : ""}>${p}</option>`).join("")}
-          </select>
-          <input type="number" placeholder="INR Rate" value="${inrRate}" class="input inr-rate-input" min="0"/>
-          <input type="number" placeholder="USD Rate" value="${usdRate}" class="input usd-rate-input" min="0"/>
-          <button onclick="this.parentElement.parentElement.remove()" style="color:#94a3b8;font-size:1.2rem;background:none;border:none;cursor:pointer;" onmouseover="this.style.color='#ef4444'" onmouseout="this.style.color='#94a3b8'">✕</button>
-        </div>
-      `;
+                  <select class="input add-meal-select" onchange="this.classList.add('has-value')" style="flex:0.8;">
+                    <option value="" disabled ${!mealPlan ? "selected" : ""} hidden>Select Plan</option>
+                    ${MEAL_PLANS.map(p => `<option value="${p}" ${p === mealPlan ? "selected" : ""}>${p}</option>`).join("")}
+                  </select>
+                  <input type="number" placeholder="INR Rate" value="${inrRate}" class="input add-inr-input" min="0" style="flex:1;"/>
+                  <input type="number" placeholder="USD Rate" value="${usdRate}" class="input add-usd-input" min="0" style="flex:1;"/>
+                  <button onclick="this.parentElement.remove()" style="color:#94a3b8;font-size:1.2rem;background:none;border:none;cursor:pointer;flex-shrink:0;" onmouseover="this.style.color='#ef4444'" onmouseout="this.style.color='#94a3b8'">✕</button>
+                `;
             container.appendChild(row);
+            if (mealPlan) row.querySelector("select").classList.add("has-value");
         }
 
-        function resetForm() {
-            document.getElementById("hotelName").value = "";
-            document.getElementById("country").value = "";
-            document.getElementById("city").value = "";
-            document.getElementById("mealPlanRows").innerHTML = "";
-            addMealRow();
-        }
-
-        function showToast(message, success = true) {
-            const existing = document.querySelector(".toast");
-            if (existing) existing.remove();
-            const toast = document.createElement("div");
-            toast.className = `toast ${success ? "toast-success" : "toast-error"}`;
-            toast.textContent = message;
-            document.body.appendChild(toast);
-            setTimeout(() => toast.remove(), 3000);
-        }
-
-        async function saveHotel() {
-            const name = document.getElementById("hotelName").value.trim();
-            const country = document.getElementById("country").value.trim();
-            const city = document.getElementById("city").value.trim();
-
-            if (!name || !country || !city) { showToast("Please fill in all hotel details.", false); return; }
-
-            const rows = document.querySelectorAll(".meal-row");
+        async function createHotel() {
+            const name = document.getElementById("addName").value.trim();
+            const country = document.getElementById("addCountry").value.trim();
+            const city = document.getElementById("addCity").value.trim();
+            const googleMapsLink = document.getElementById("addMapLink").value.trim();
+            if (!name || !country || !city) { showToast("Please fill all hotel details.", false); return; }
+            const rows = document.querySelectorAll(".add-meal-select");
             const costPerRoom = [];
-
-            for (const row of rows) {
-                const mealPlan = row.querySelector(".meal-plan-select").value;
-                const inrRate = row.querySelector(".inr-rate-input").value;
-                const usdRate = row.querySelector(".usd-rate-input").value;
+            for (const sel of rows) {
+                const mealPlan = sel.value;
+                const inrRate = sel.parentElement.querySelector(".add-inr-input").value;
+                const usdRate = sel.parentElement.querySelector(".add-usd-input").value;
                 if (!mealPlan || inrRate === "" || usdRate === "") { showToast("Please complete all meal plan rows with INR and USD rates.", false); return; }
                 costPerRoom.push({ mealPlan, inrRate: Number(inrRate), usdRate: Number(usdRate) });
             }
-
-            if (costPerRoom.length === 0) { showToast("At least one meal plan is required.", false); return; }
-
+            if (costPerRoom.length === 0) { showToast("At least one meal plan required.", false); return; }
             try {
-                const res = await fetch(API, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ name, country, city, costPerRoom }),
-                });
+                const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, country, city, googleMapsLink, costPerRoom }) });
                 const data = await res.json();
-                if (data.success) { showToast("Hotel saved successfully! ✓"); resetForm(); }
+                if (data.success) { showToast("Hotel created! ✓"); closeAddModal(); fetchHotels(document.getElementById("searchInput").value.trim()); }
                 else showToast(data.message, false);
-            } catch { showToast("Server error. Please try again.", false); }
+            } catch (err) { showToast("Failed to create.", false); }
         }
 
-        addMealRow();
+        // --- Edit modal helpers ---
+        function openEditModal(hotel) {
+            document.getElementById("editId").value = hotel._id;
+            document.getElementById("editName").value = hotel.name;
+            document.getElementById("editCountry").value = hotel.country;
+            document.getElementById("editCity").value = hotel.city;
+            document.getElementById("editMapLink").value = hotel.googleMapsLink || "";
+            const container = document.getElementById("editMealRows");
+            container.innerHTML = "";
+            hotel.costPerRoom.forEach(c => addEditMealRow(c.mealPlan, c.inrRate, c.usdRate));
+            document.getElementById("editModal").classList.add("active");
+        }
+        function closeEditModal() { document.getElementById("editModal").classList.remove("active"); }
+        function closeEditModalOnOverlay(e) { if (e.target === document.getElementById("editModal")) closeEditModal(); }
+
+        function addEditMealRow(mealPlan = "", inrRate = "", usdRate = "") {
+            const container = document.getElementById("editMealRows");
+            const row = document.createElement("div");
+            row.className = "flex items-center gap-3";
+            row.innerHTML = `
+                  <select class="input edit-meal-select" onchange="this.classList.add('has-value')" style="flex:0.8;">
+                    <option value="" disabled ${!mealPlan ? "selected" : ""} hidden>Select Plan</option>
+                    ${MEAL_PLANS.map(p => `<option value="${p}" ${p === mealPlan ? "selected" : ""}>${p}</option>`).join("")}
+                  </select>
+                  <input type="number" placeholder="INR Rate" value="${inrRate}" class="input edit-inr-input" min="0" style="flex:1;"/>
+                  <input type="number" placeholder="USD Rate" value="${usdRate}" class="input edit-usd-input" min="0" style="flex:1;"/>
+                  <button onclick="this.parentElement.remove()" style="color:#94a3b8;font-size:1.2rem;background:none;border:none;cursor:pointer;flex-shrink:0;" onmouseover="this.style.color='#ef4444'" onmouseout="this.style.color='#94a3b8'">✕</button>
+                `;
+            container.appendChild(row);
+            if (mealPlan) row.querySelector("select").classList.add("has-value");
+        }
+
+        async function updateHotel() {
+            const id = document.getElementById("editId").value;
+            const name = document.getElementById("editName").value.trim();
+            const country = document.getElementById("editCountry").value.trim();
+            const city = document.getElementById("editCity").value.trim();
+            const googleMapsLink = document.getElementById("editMapLink").value.trim();
+            if (!name || !country || !city) { showToast("Please fill all hotel details.", false); return; }
+            const rows = document.querySelectorAll(".edit-meal-select");
+            const costPerRoom = [];
+            for (const sel of rows) {
+                const mealPlan = sel.value;
+                const inrRate = sel.parentElement.querySelector(".edit-inr-input").value;
+                const usdRate = sel.parentElement.querySelector(".edit-usd-input").value;
+                if (!mealPlan || inrRate === "" || usdRate === "") { showToast("Please complete all meal plan rows with INR and USD rates.", false); return; }
+                costPerRoom.push({ mealPlan, inrRate: Number(inrRate), usdRate: Number(usdRate) });
+            }
+            if (costPerRoom.length === 0) { showToast("At least one meal plan required.", false); return; }
+            try {
+                const res = await fetch(`${API}/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, country, city, googleMapsLink, costPerRoom }) });
+                const data = await res.json();
+                if (data.success) { showToast("Hotel updated! ✓"); closeEditModal(); fetchHotels(document.getElementById("searchInput").value.trim()); }
+                else showToast(data.message, false);
+            } catch { showToast("Failed to update.", false); }
+        }
+
+        function showToast(msg, success = true) {
+            const e = document.querySelector(".toast"); if (e) e.remove();
+            const t = document.createElement("div");
+            t.className = `toast ${success ? "toast-success" : "toast-error"}`; t.textContent = msg;
+            document.body.appendChild(t); setTimeout(() => t.remove(), 3000);
+        }
+
+        // init
+        fetchHotels();
     </script>
 </body>
 

@@ -264,8 +264,8 @@
     { icon: "🧾", label: "Invoice",         href: "invoices.html" },
     { icon: "📈", label: "Sales Record", href: "salesrecord.html" },
     { icon: "📈", label: "Purchase Record", href: "purchaserecord.html" },
-    { icon: "🏨", label: "View Hotels",   href: "index.html" },
-    { icon: "➕", label: "Add Hotel",      href: "add-hotel.html" },
+    // { icon: "", label: "View Hotels",   href: "index.html" },
+    { icon: "🏨", label: "Hotels",      href: "add-hotel.html" },
     { icon: "🧾", label: "Vouchers",       href: "voucher.html" },
     { icon: "📦", label: "Package Cost",   href: "package-cost.html" },
     { icon: "📋", label: "Reservations",   href: "reservations.html" },
@@ -277,10 +277,13 @@
 
   sidebar.innerHTML = `
     <!-- Logo -->
+    <a href="index.html">
+    
     <div id="sidebar-logo">
       <span class="logo-icon">🏨</span>
       <span class="logo-text">Aspiration Asia</span>
     </div>
+    </a>
 
     <!-- Admin Badge -->
     <div id="admin-badge">

@@ -263,7 +263,14 @@
       tbody.innerHTML = vouchers.map(v => {
         const date = new Date(v.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
         const firstHotel = v.hotels?.[0] || {};
-        const lastHotel = v.hotels?.[v.hotels.length - 1] || {};
+
+        // Find the latest (greatest) check-out date across all hotels and all visits
+        const allCheckouts = (v.hotels || []).flatMap(h => [h.visit1out, h.visit2out])
+          .filter(d => d && d !== "N/A");
+        const latestCheckout = allCheckouts.length
+          ? allCheckouts.sort().pop()
+          : "—";
+
         return `<tr>
           <td>${date}</td>
           <td style="font-weight:500;">${v.guestName}</td>
@@ -271,7 +278,7 @@
           <td><span class="badge">${paxDisplay(v.pax)}</span></td>
           <td><span class="badge">${v.hotels?.length || 0} Hotel${v.hotels?.length !== 1 ? "s" : ""}</span></td>
           <td>${firstHotel.visit1in !== "N/A" ? firstHotel.visit1in : "—"}</td>
-          <td>${lastHotel.visit1out !== "N/A" ? lastHotel.visit1out : "—"}</td>
+          <td>${latestCheckout}</td>
           <td>${firstHotel.noOfRooms || "—"}</td>
           <td><a href="voucher-detail.html?id=${v._id}" class="btn-outline text-xs px-3 py-1">View <i class="fa fa-arrow-right"></i></a></td>
         </tr>`;
@@ -336,7 +343,7 @@
           <div class="floating col-span-2">
             <select class="input hotel-select" onchange="onHotelSelect(this,'${id}')">
               <option value="" disabled selected></option>
-              ${hotelsData.map(h => `<option value="${h._id}" data-city="${h.city}" data-country="${h.country}">${h.name}</option>`).join("")}
+              ${hotelsData.map(h => `<option value="${h._id}" data-city="${h.city}" data-country="${h.country}" data-mapslink="${h.googleMapsLink || ""}">${h.name}</option>`).join("")}
             </select>
             <label>Hotel Name</label>
           </div>
@@ -347,7 +354,7 @@
           <div class="floating">
             <select class="input" data-field="roomType" onchange="this.classList.add('has-value')">
               <option value="" disabled selected hidden></option>
-              <option>Single Room</option><option>Double Room</option><option>Triple Room</option><option>Quad Room</option><option>DORM</option><option>Suite</option>
+              <option>Single Room</option><option>Double Room</option><option>Triple Room</option><option>Quad Room</option><option>DORM</option>
             </select>
             <label>Room Type</label>
           </div>
@@ -384,10 +391,12 @@
       const opt = select.options[select.selectedIndex];
       const cityInput = block.querySelector(".hotel-city");
       const countryInput = block.querySelector(".hotel-country");
+      const mapLinkInput = block.querySelector('[data-field="googleMapsLink"]');
       cityInput.value = opt.dataset.city || "";
       countryInput.value = opt.dataset.country || "";
-      [cityInput, countryInput].forEach(input => input.setAttribute("placeholder", "X"));
-      setTimeout(() => [cityInput, countryInput].forEach(input => input.setAttribute("placeholder", " ")), 10);
+      if (mapLinkInput) mapLinkInput.value = opt.dataset.mapslink || "";
+      [cityInput, countryInput, mapLinkInput].filter(Boolean).forEach(input => input.setAttribute("placeholder", "X"));
+      setTimeout(() => [cityInput, countryInput, mapLinkInput].filter(Boolean).forEach(input => input.setAttribute("placeholder", " ")), 10);
     }
 
     function collectHotelBlocks() {

@@ -497,7 +497,7 @@
     function hotelOptions(selectedName) {
       return `<option value="" disabled ${!selectedName ? "selected" : ""} hidden></option>`
         + hotelsData.map(h =>
-          `<option value="${h._id}" data-city="${h.city}" data-country="${h.country}" ${h.name === selectedName ? "selected" : ""}>${h.name}</option>`
+          `<option value="${h._id}" data-city="${h.city}" data-country="${h.country}" data-googlemapslink="${h.googleMapsLink || ""}" ${h.name === selectedName ? "selected" : ""}>${h.name}</option>`
         ).join("");
     }
 
@@ -507,9 +507,11 @@
       const opt = select.options[select.selectedIndex];
       const cityInput = block.querySelector(".e-city");
       const countryInput = block.querySelector(".e-country");
+      const mapsInput = block.querySelector(".e-mapsLink");
       cityInput.value = opt.dataset.city || "";
       countryInput.value = opt.dataset.country || "";
-      [cityInput, countryInput].forEach(inp => {
+      if (mapsInput) mapsInput.value = opt.dataset.googlemapslink || "";
+      [cityInput, countryInput, mapsInput].filter(Boolean).forEach(inp => {
         inp.setAttribute("placeholder", "X");
         setTimeout(() => inp.setAttribute("placeholder", " "), 10);
       });
@@ -567,7 +569,7 @@
           <div class="floating">
             <select class="input e-roomType ${!isNew && h.roomType ? "has-value" : ""}" onchange="this.classList.add('has-value')">
               <option value="" disabled ${!(!isNew && h.roomType) ? "selected" : ""} hidden></option>
-              ${["Single Room", "Double Room", "DORM", "Suite", "Triple Room", "Quard Room"].map(t => `<option ${!isNew && h.roomType === t ? "selected" : ""}>${t}</option>`).join("")}
+              ${["Single Room", "Double Room", "DORM", "Triple Room", "Quard Room"].map(t => `<option ${!isNew && h.roomType === t ? "selected" : ""}>${t}</option>`).join("")}
             </select>
             <label>Room Type</label>
           </div>

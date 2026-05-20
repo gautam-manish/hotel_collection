@@ -2,236 +2,429 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Hotel Collection</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aspiration Asia Dashboard</title>
+  <script>
+    if (!localStorage.getItem("token")) {
+      window.location.replace("login.html");
+    }
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared-theme.css" />
+  <style>
+    /* ── Date strip ───────────────────────── */
+    .date-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      scrollbar-width: none;
+    }
+    .date-strip::-webkit-scrollbar { display: none; }
 
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-    <link rel="stylesheet" href="shared-theme.css" />
-    <style>
-        .floating label {
-            background: white;
-        }
+    .date-pill {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1.5px solid #e2e8f0;
+      background: white;
+      cursor: pointer;
+      transition: all .18s;
+      min-width: 64px;
+      position: relative;
+    }
+    .date-pill:hover {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+    .date-pill.active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: white;
+    }
+    .date-pill.active .pill-day { color: white; }
+    .date-pill.active .pill-date { color: #bfdbfe; }
+    .date-pill.today-pill:not(.active)::after {
+      content: '';
+      position: absolute;
+      bottom: 6px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #2563eb;
+    }
+    .date-pill.yesterday-pill:not(.active) {
+      border-style: dashed;
+      opacity: 0.75;
+    }
+    .pill-day {
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+    .pill-date {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #1e293b;
+      line-height: 1.2;
+      margin-top: 2px;
+    }
+    .pill-count {
+      font-size: 0.6rem;
+      font-weight: 700;
+      background: #ef4444;
+      color: white;
+      border-radius: 9999px;
+      padding: 1px 6px;
+      margin-top: 4px;
+      min-width: 18px;
+      text-align: center;
+    }
+    .date-pill.active .pill-count {
+      background: white;
+      color: #2563eb;
+    }
 
-        .modal-box .floating label {
-            background: white;
-        }
+    /* ── Range label ──────────────────────── */
+    .range-label {
+      font-size: 0.75rem;
+      color: #94a3b8;
+      font-weight: 500;
+    }
 
-        .hotel-card {
-            background: white;
-            border: 1px solid #e2e8f0;
-            border-radius: 1rem;
-            padding: 1.25rem;
-            transition: border-color 0.2s, transform 0.2s;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-        }
+    /* ── Arrival badge ────────────────────── */
+    .arrival-today {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      background: #dcfce7;
+      color: #16a34a;
+      border-radius: 9999px;
+      padding: 2px 8px;
+    }
+    .arrival-yesterday {
+      background: #fef9c3;
+      color: #854d0e;
+    }
+    .arrival-soon {
+      background: #eff6ff;
+      color: #2563eb;
+    }
 
-        .hotel-card:hover {
-            border-color: #bfdbfe;
-            transform: translateY(-2px);
-        }
+    /* ── Empty day ────────────────────────── */
+    .empty-day {
+      text-align: center;
+      padding: 56px 0;
+    }
+    .empty-day p:first-child {
+      font-size: 2.5rem;
+      margin-bottom: 8px;
+    }
 
-        .meal-tag {
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            border-radius: 4px;
-            padding: 2px 8px;
-            font-size: 0.78rem;
-            color: #2563eb;
-        }
-    </style>
+    /* ── Fade-in rows ─────────────────────── */
+    @keyframes rowIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    tbody tr {
+      animation: rowIn .22s ease both;
+    }
+    tbody tr:nth-child(1) { animation-delay: .03s; }
+    tbody tr:nth-child(2) { animation-delay: .06s; }
+    tbody tr:nth-child(3) { animation-delay: .09s; }
+    tbody tr:nth-child(4) { animation-delay: .12s; }
+    tbody tr:nth-child(5) { animation-delay: .15s; }
+    tbody tr:nth-child(6) { animation-delay: .18s; }
+  </style>
 </head>
 
 <body>
-    <main class="max-w-5xl mx-auto px-6 py-10">
+  <main class="max-w-6xl mx-auto px-6 py-10">
 
-        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
-            <div>
-                <h2 class="text-3xl" style="color:#1e293b;">All Hotels</h2>
-                <p id="hotelCount" class="text-sm mt-1" style="color:#64748b;">Loading...</p>
-            </div>
-            <a href="add-hotel.html" class="btn-blue"><i class="fa fa-plus"></i> Add Hotel</a>
-        </div>
-
-        <div class="card p-4 mb-6">
-            <div class="relative">
-                <input id="searchInput" type="text" placeholder="Search by hotel name..." class="input pr-10"
-                    oninput="handleSearch()" />
-                <span class="absolute right-3 top-1/2 -translate-y-1/2" style="color:#94a3b8;">🔍</span>
-            </div>
-        </div>
-
-        <div id="hotelGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
-
-        <div id="emptyState" class="hidden text-center py-20">
-            <p class="text-5xl mb-4">🏨</p>
-            <p style="color:#64748b;">No hotels found.</p>
-            <a href="add-hotel.html" class="btn-blue inline-flex mt-4 text-sm">Add your first hotel</a>
-        </div>
-    </main>
-
-    <!-- Edit Modal -->
-    <div id="editModal" class="modal-overlay" onclick="closeModalOnOverlay(event)">
-        <div class="modal-box">
-            <div class="flex items-center justify-between mb-6">
-                <h3 class="text-xl" style="color:#1e293b;">Edit Hotel</h3>
-                <button onclick="closeModal()"
-                    style="color:#94a3b8;font-size:1.5rem;background:none;border:none;cursor:pointer;">✕</button>
-            </div>
-            <input type="hidden" id="editId" />
-            <div class="space-y-4">
-                <div class="floating"><input class="input" id="editName" type="text" placeholder=" " /><label>Hotel
-                        Name</label></div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="floating"><input class="input" id="editCountry" type="text"
-                            placeholder=" " /><label>Country</label></div>
-                    <div class="floating"><input class="input" id="editCity" type="text"
-                            placeholder=" " /><label>City</label></div>
-                </div>
-                <div>
-                    <p class="section-title">Cost Per Room</p>
-                    <div id="editMealRows" class="space-y-3"></div>
-                    <button onclick="addEditMealRow()"
-                        style="color:#2563eb;font-size:0.85rem;background:none;border:none;cursor:pointer;margin-top:8px;display:flex;align-items:center;gap:4px;">
-                        <span>＋</span> Add Meal Plan
-                    </button>
-                </div>
-                <div class="flex gap-3 pt-2">
-                    <button onclick="updateHotel()" class="btn-blue flex-1">Update Hotel</button>
-                    <button onclick="closeModal()" class="btn-outline flex-1">Cancel</button>
-                </div>
-            </div>
-        </div>
+    <!-- ── Page Header ──────────────────────── -->
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-8">
+      <div>
+        <h2 class="text-3xl" style="color:#1e293b;">Upcoming Arrivals</h2>
+        <p id="rangeLabel" class="range-label mt-1">Loading…</p>
+      </div>
+      <a href="bookings.html" class="btn-outline text-sm">
+        <i class="fa fa-list mr-1"></i> All Bookings
+      </a>
     </div>
 
-    <script src="sidebar.js"></script>
-    <script>
-        const API = "http://localhost:5000/api/hotels";
-        const MEAL_PLANS = ["EP", "CP", "MAP", "AP", "JP"];
-        let allHotels = [], searchTimeout = null;
+    <!-- ── Date Strip ───────────────────────── -->
+    <div class="card p-4 mb-6">
+      <div id="dateStrip" class="date-strip"></div>
+    </div>
 
-        async function fetchHotels(search = "") {
-            const url = search ? `${API}?search=${encodeURIComponent(search)}` : API;
-            try {
-                showSkeletons();
-                const res = await fetch(url);
-                const data = await res.json();
-                if (data.success) renderHotels(data.data);
-            } catch { showToast("Failed to load hotels.", false); }
-        }
+    <!-- ── Selected Day Heading ─────────────── -->
+    <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+      <p id="selectedDayLabel" class="text-sm font-semibold" style="color:#1e293b;"></p>
+      <p id="bookingCount" class="text-sm" style="color:#64748b;"></p>
+    </div>
 
-        function renderHotels(hotels) {
-            const grid = document.getElementById("hotelGrid");
-            const empty = document.getElementById("emptyState");
-            document.getElementById("hotelCount").textContent = `${hotels.length} hotel${hotels.length !== 1 ? "s" : ""} found`;
-            if (hotels.length === 0) { grid.innerHTML = ""; empty.classList.remove("hidden"); return; }
-            empty.classList.add("hidden");
-            grid.innerHTML = hotels.map(hotel => `
-      <div class="hotel-card flex flex-col gap-4">
-        <div>
-          <h3 class="text-lg font-semibold" style="color:#1e293b;">${hotel.name}</h3>
-          <p class="text-sm mt-1" style="color:#64748b;">📍 ${hotel.city}, ${hotel.country}</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          ${hotel.costPerRoom.map(c => `<span class="meal-tag">${c.mealPlan}: ₹${c.inrRate} / $${c.usdRate}</span>`).join("")}
-        </div>
-        <div class="flex gap-2 mt-auto pt-2 border-t" style="border-color:#e2e8f0;">
-          <button onclick='openEditModal(${JSON.stringify(hotel)})' class="btn-outline flex-1 text-sm">✏️ Edit</button>
-          <button onclick="deleteHotel('${hotel._id}')" style="border:1px solid #fecaca;color:#ef4444;border-radius:0.5rem;padding:0.5rem 1rem;flex:1;font-size:0.85rem;background:transparent;cursor:pointer;transition:all 0.2s;" onmouseover="this.style.background='#ef4444';this.style.color='white'" onmouseout="this.style.background='transparent';this.style.color='#ef4444'">🗑 Delete</button>
-        </div>
-      </div>`).join("");
-        }
+    <!-- ── Table ────────────────────────────── -->
+    <div class="card overflow-hidden">
+      <div class="overflow-x-auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Booking ID</th>
+              <th>Client / Agent</th>
+              <th>Pax</th>
+              <th>Arrival</th>
+              <th>Departure</th>
+              <th>Destination</th>
+              <th>Hotel</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div id="emptyState" class="hidden empty-day">
+        <p>📅</p>
+        <p style="color:#64748b;">No arrivals on this day.</p>
+      </div>
+    </div>
 
-        function showSkeletons() {
-            document.getElementById("hotelGrid").innerHTML = Array(6).fill(`
-      <div class="hotel-card space-y-3">
-        <div class="skeleton h-5 w-3/4"></div>
-        <div class="skeleton h-4 w-1/2"></div>
-        <div class="flex gap-2"><div class="skeleton h-6 w-12"></div><div class="skeleton h-6 w-12"></div></div>
-        <div class="skeleton h-8 w-full"></div>
-      </div>`).join("");
-        }
+  </main>
 
-        function handleSearch() {
-            clearTimeout(searchTimeout);
-            searchTimeout = setTimeout(() => fetchHotels(document.getElementById("searchInput").value.trim()), 400);
-        }
+  <script src="sidebar.js"></script>
+  <script>
+    const BOOKINGS_API = "http://localhost:5000/api/bookings";
+    const authHeaders = () => ({
+      "Authorization": "Bearer " + localStorage.getItem("token"),
+      "Content-Type": "application/json"
+    });
 
-        async function deleteHotel(id) {
-            if (!confirm("Are you sure you want to delete this hotel?")) return;
-            try {
-                const res = await fetch(`${API}/${id}`, { method: "DELETE" });
-                const data = await res.json();
-                if (data.success) { showToast("Hotel deleted! ✓"); fetchHotels(document.getElementById("searchInput").value.trim()); }
-                else showToast(data.message, false);
-            } catch { showToast("Failed to delete.", false); }
-        }
+    // ── Date helpers ──────────────────────────
+    function localDateStr(date) {
+      // Returns YYYY-MM-DD in local time (no UTC shift)
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
 
-        function openEditModal(hotel) {
-            document.getElementById("editId").value = hotel._id;
-            document.getElementById("editName").value = hotel.name;
-            document.getElementById("editCountry").value = hotel.country;
-            document.getElementById("editCity").value = hotel.city;
-            const container = document.getElementById("editMealRows");
-            container.innerHTML = "";
-            hotel.costPerRoom.forEach(c => addEditMealRow(c.mealPlan, c.inrRate, c.usdRate));
-            document.getElementById("editModal").classList.add("active");
-        }
+    function formatDisplay(date) {
+      return date.toLocaleDateString("en-GB", {
+        day: "2-digit", month: "short", year: "numeric"
+      });
+    }
 
-        function closeModal() { document.getElementById("editModal").classList.remove("active"); }
-        function closeModalOnOverlay(e) { if (e.target === document.getElementById("editModal")) closeModal(); }
+    function formatShort(date) {
+      return date.toLocaleDateString("en-GB", {
+        day: "2-digit", month: "short"
+      });
+    }
 
-        function addEditMealRow(mealPlan = "", inrRate = "", usdRate = "") {
-            const container = document.getElementById("editMealRows");
-            const row = document.createElement("div");
-            row.className = "flex items-center gap-3";
-            row.innerHTML = `
-      <select class="input edit-meal-select" onchange="this.classList.add('has-value')" style="flex:0.8;">
-        <option value="" disabled ${!mealPlan ? "selected" : ""} hidden>Select Plan</option>
-        ${MEAL_PLANS.map(p => `<option value="${p}" ${p === mealPlan ? "selected" : ""}>${p}</option>`).join("")}
-      </select>
-      <input type="number" placeholder="INR Rate" value="${inrRate}" class="input edit-inr-input" min="0" style="flex:1;"/>
-      <input type="number" placeholder="USD Rate" value="${usdRate}" class="input edit-usd-input" min="0" style="flex:1;"/>
-      <button onclick="this.parentElement.remove()" style="color:#94a3b8;font-size:1.2rem;background:none;border:none;cursor:pointer;flex-shrink:0;" onmouseover="this.style.color='#ef4444'" onmouseout="this.style.color='#94a3b8'">✕</button>
-    `;
-            container.appendChild(row);
-            if (mealPlan) row.querySelector("select").classList.add("has-value");
-        }
+    const DAY_NAMES = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 
-        async function updateHotel() {
-            const id = document.getElementById("editId").value;
-            const name = document.getElementById("editName").value.trim();
-            const country = document.getElementById("editCountry").value.trim();
-            const city = document.getElementById("editCity").value.trim();
-            if (!name || !country || !city) { showToast("Please fill all hotel details.", false); return; }
-            const rows = document.querySelectorAll(".edit-meal-select");
-            const costPerRoom = [];
-            for (const sel of rows) {
-                const mealPlan = sel.value;
-                const inrRate = sel.parentElement.querySelector(".edit-inr-input").value;
-                const usdRate = sel.parentElement.querySelector(".edit-usd-input").value;
-                if (!mealPlan || inrRate === "" || usdRate === "") { showToast("Please complete all meal plan rows with INR and USD rates.", false); return; }
-                costPerRoom.push({ mealPlan, inrRate: Number(inrRate), usdRate: Number(usdRate) });
-            }
-            if (costPerRoom.length === 0) { showToast("At least one meal plan required.", false); return; }
-            try {
-                const res = await fetch(`${API}/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, country, city, costPerRoom }) });
-                const data = await res.json();
-                if (data.success) { showToast("Hotel updated! ✓"); closeModal(); fetchHotels(document.getElementById("searchInput").value.trim()); }
-                else showToast(data.message, false);
-            } catch { showToast("Failed to update.", false); }
-        }
+    // ── Build date range: yesterday → +7 days ─
+    // today = index 1, yesterday = index 0, +7 = index 8  → 9 pills total
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
 
-        function showToast(msg, success = true) {
-            const e = document.querySelector(".toast"); if (e) e.remove();
-            const t = document.createElement("div");
-            t.className = `toast ${success ? "toast-success" : "toast-error"}`; t.textContent = msg;
-            document.body.appendChild(t); setTimeout(() => t.remove(), 3000);
-        }
+    const dates = [];
+    for (let i = -1; i <= 6; i++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() + i);
+      dates.push(d);
+    }
 
-        fetchHotels();
-    </script>
+    // ── State ─────────────────────────────────
+    let allBookings = [];        // all fetched bookings
+    let countsByDate = {};       // { "YYYY-MM-DD": count }
+    let selectedIdx = 1;         // default = today (index 1)
+
+    // ── Fetch all bookings in range ───────────
+    async function fetchBookings() {
+      const from = localDateStr(dates[0]);   // yesterday
+      const to   = localDateStr(dates[dates.length - 1]);  // +7 days
+
+      try {
+        // We query all confirmed bookings; filter client-side by arrivalDate in range
+        const res = await fetch(`${BOOKINGS_API}?status=confirmed`, { headers: authHeaders() });
+        const data = await res.json();
+        if (!data.success) return;
+
+        // Filter to our range
+        allBookings = (data.data || []).filter(b => {
+          if (!b.arrivalDate) return false;
+          const d = localDateStr(new Date(b.arrivalDate));
+          return d >= from && d <= to;
+        });
+
+        // Build counts
+        countsByDate = {};
+        allBookings.forEach(b => {
+          const d = localDateStr(new Date(b.arrivalDate));
+          countsByDate[d] = (countsByDate[d] || 0) + 1;
+        });
+
+        buildDateStrip();
+        renderRangeLabel();
+        renderTable(selectedIdx);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // ── Build date strip ──────────────────────
+    function buildDateStrip() {
+      const strip = document.getElementById("dateStrip");
+      strip.innerHTML = "";
+
+      dates.forEach((d, i) => {
+        const key = localDateStr(d);
+        const count = countsByDate[key] || 0;
+        const isToday = i === 1;
+        const isYesterday = i === 0;
+
+        const pill = document.createElement("div");
+        pill.className = [
+          "date-pill",
+          isToday ? "today-pill" : "",
+          isYesterday ? "yesterday-pill" : "",
+          i === selectedIdx ? "active" : ""
+        ].join(" ");
+
+        pill.innerHTML = `
+          <span class="pill-day">${isToday ? "Today" : isYesterday ? "Yest." : DAY_NAMES[d.getDay()]}</span>
+          <span class="pill-date">${d.getDate()}</span>
+          ${count > 0 ? `<span class="pill-count">${count}</span>` : `<span style="height:16px;margin-top:4px;display:block;"></span>`}
+        `;
+        pill.addEventListener("click", () => selectDate(i));
+        strip.appendChild(pill);
+      });
+    }
+
+    function selectDate(idx) {
+      selectedIdx = idx;
+      // Update pill active states
+      document.querySelectorAll(".date-pill").forEach((p, i) => {
+        p.classList.toggle("active", i === idx);
+      });
+      renderTable(idx);
+    }
+
+    // ── Range label ───────────────────────────
+    function renderRangeLabel() {
+      document.getElementById("rangeLabel").textContent =
+        `Showing arrivals: ${formatDisplay(dates[0])} — ${formatDisplay(dates[dates.length - 1])}`;
+    }
+
+    // ── Render table for selected date ────────
+    function paxDisplay(b) {
+      const adults = Number(b.adults) || 0;
+      const children = (Number(b.childEB) || 0) + (Number(b.childNoEB) || 0) + (Number(b.childU5) || 0);
+      return `${adults}A / ${children}C`;
+    }
+
+    function arrivalBadgeClass(idx) {
+      if (idx === 0) return "arrival-yesterday";
+      if (idx === 1) return "arrival-today";
+      return "arrival-soon";
+    }
+
+    function arrivalBadgeLabel(idx) {
+      if (idx === 0) return "Yesterday";
+      if (idx === 1) return "Today";
+      const d = dates[idx];
+      return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+    }
+
+    function renderTable(idx) {
+      const key = localDateStr(dates[idx]);
+      const dayBookings = allBookings.filter(b => localDateStr(new Date(b.arrivalDate)) === key);
+
+      const tbody = document.getElementById("tableBody");
+      const empty = document.getElementById("emptyState");
+      const countEl = document.getElementById("bookingCount");
+      const dayLabel = document.getElementById("selectedDayLabel");
+
+      // Day label
+      const d = dates[idx];
+      const isToday = idx === 1;
+      const isYesterday = idx === 0;
+      const dayName = isToday ? "Today" : isYesterday ? "Yesterday" : DAY_NAMES[d.getDay()];
+      dayLabel.textContent = `${dayName}, ${formatDisplay(d)}`;
+      countEl.textContent = `${dayBookings.length} arrival${dayBookings.length !== 1 ? "s" : ""}`;
+
+      if (dayBookings.length === 0) {
+        tbody.innerHTML = "";
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      tbody.innerHTML = dayBookings.map(b => {
+        const departure = b.departureDate
+          ? new Date(b.departureDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+          : "—";
+
+        return `<tr>
+          <td style="font-weight:600;color:#2563eb;">${b.queryId}</td>
+          <td style="font-weight:500;">${b.clientName}${b.companyName ? `<br><span style="font-size:0.7rem;color:#94a3b8;">${b.companyName}</span>` : ""}</td>
+          <td><span class="badge">${paxDisplay(b)}</span></td>
+          <td>
+            <span class="badge ${arrivalBadgeClass(idx)}">
+              <i class="fa fa-plane-arrival" style="font-size:0.6rem;"></i>
+              ${arrivalBadgeLabel(idx)}
+            </span>
+          </td>
+          <td>${departure}</td>
+          <td>${b.destination || "—"}</td>
+          <td>${b.hotelCategory ? `<span class="badge">${b.hotelCategory}</span>` : "—"}</td>
+          <td>
+            <a href="bookings-detail.html?id=${b._id}" class="btn-outline text-xs px-3 py-1">
+              View <i class="fa fa-arrow-right"></i>
+            </a>
+          </td>
+        </tr>`;
+      }).join("");
+    }
+
+    // ── Init ──────────────────────────────────
+    // Render skeleton strip immediately, then load
+    (function initStrip() {
+      const strip = document.getElementById("dateStrip");
+      dates.forEach((d, i) => {
+        const isToday = i === 1;
+        const isYesterday = i === 0;
+        const pill = document.createElement("div");
+        pill.className = `date-pill ${isToday ? "today-pill" : ""} ${isYesterday ? "yesterday-pill" : ""} ${i === selectedIdx ? "active" : ""}`;
+        pill.innerHTML = `
+          <span class="pill-day">${isToday ? "Today" : isYesterday ? "Yest." : DAY_NAMES[d.getDay()]}</span>
+          <span class="pill-date">${d.getDate()}</span>
+          <span style="height:16px;margin-top:4px;display:block;"></span>
+        `;
+        pill.addEventListener("click", () => selectDate(i));
+        strip.appendChild(pill);
+      });
+      renderRangeLabel();
+      // Pre-set day label while loading
+      const d = dates[selectedIdx];
+      document.getElementById("selectedDayLabel").textContent = `Today, ${formatDisplay(d)}`;
+      document.getElementById("bookingCount").textContent = "Loading…";
+      document.getElementById("tableBody").innerHTML =
+        Array(4).fill(
+          `<tr>${Array(8).fill(`<td><div class="skeleton h-4 w-16"></div></td>`).join("")}</tr>`
+        ).join("");
+    })();
+
+    fetchBookings();
+  </script>
 </body>
-
 </html>

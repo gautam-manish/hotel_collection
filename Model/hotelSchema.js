@@ -38,6 +38,10 @@ const hotelSchema = new mongoose.Schema(
       required: [true, "City is required"],
       trim: true,
     },
+    googleMapsLink: {
+      type: String,
+      trim: true,
+    },
     costPerRoom: {
       type: [mealPlanSchema],
       validate: {
