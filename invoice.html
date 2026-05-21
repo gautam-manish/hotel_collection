@@ -521,6 +521,11 @@
                             </div>
                             <div id="pv_from_address" style="font-size:0.88rem;color:#475569;line-height:1.6;"></div>
                             <div id="pv_from_contact" style="font-size:0.88rem;color:#475569;line-height:1.6;"></div>
+                            <div style="font-size:0.88rem;color:#475569;line-height:1.6;">
+                                <div><span style="font-weight:700;margin-right:6px;">PAN:</span>610278626</div>
+                                <div><span style="font-weight:700;margin-right:6px;">Registration
+                                        No:</span>290216/78/079</div>
+                            </div>
                         </div>
                     </div>
                     <div style="text-align:right;min-width:160px;">
@@ -529,7 +534,8 @@
                         </div>
                         <div class="invoicedate"
                             style="display: flex; justify-content: space-evenly; align-items: center;">
-                            <div class="pv-label" style="margin-right: -20px; padding-bottom: 2px; font-size:0.88rem;">Date:</div>
+                            <div class="pv-label" style="margin-right: -20px; padding-bottom: 2px; font-size:0.88rem;">
+                                Date:</div>
                             <div id="pv_date"
                                 style="font-size:0.98rem;color:#1e293b;margin-bottom:6px; margin-right: -50px; margin-left: -10px;">
                             </div>
@@ -629,7 +635,8 @@
 
                         <!-- TERMS -->
                         <div id="pv_terms_wrap" style="display:none;">
-                            <div class="pv-label" style="margin-bottom:2px;font-size:0.82rem;">Terms &amp; Conditions</div>
+                            <div class="pv-label" style="margin-bottom:2px;font-size:0.82rem;">Terms &amp; Conditions
+                            </div>
                             <div id="pv_terms" style="font-size:0.85rem;color:#64748b;white-space:pre-wrap;"></div>
                         </div>
                     </div>
@@ -904,9 +911,9 @@
                 // Structure: Arab (10^9), Crore (10^7), Lakh (10^5), Thousand (10^3), Hundreds
                 const divisors = [
                     { value: 1000000000, label: 'Arab' },
-                    { value: 10000000,   label: 'Crore' },
-                    { value: 100000,     label: 'Lakh' },
-                    { value: 1000,       label: 'Thousand' },
+                    { value: 10000000, label: 'Crore' },
+                    { value: 100000, label: 'Lakh' },
+                    { value: 1000, label: 'Thousand' },
                 ];
 
                 for (const { value, label } of divisors) {
