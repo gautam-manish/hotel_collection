@@ -202,7 +202,7 @@
 
   <script src="sidebar.js"></script>
   <script>
-    const BOOKINGS_API = "http://localhost:5000/api/bookings";
+    const BOOKINGS_API = "/api/bookings";
     const authHeaders = () => ({
       "Authorization": "Bearer " + localStorage.getItem("token"),
       "Content-Type": "application/json"

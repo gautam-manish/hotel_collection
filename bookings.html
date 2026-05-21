@@ -242,8 +242,8 @@
 
   <script src="sidebar.js"></script>
   <script>
-    const QUERIES_API = "http://localhost:5000/api/queries";
-    const SUNDRY_API = "http://localhost:5000/api/sundry";
+    const QUERIES_API = "/api/queries";
+    const SUNDRY_API = "/api/sundry";
     const authHeaders = () => ({
       "Authorization": "Bearer " + localStorage.getItem("token"),
       "Content-Type": "application/json"
