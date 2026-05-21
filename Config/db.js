@@ -1,15 +1,14 @@
 import mongoose from "mongoose";
-import dns from "dns";
 
 const connectDB = async () => {
   try {
-    // Force Node to use Google DNS for resolving the MongoDB SRV record
-    dns.setServers(['8.8.8.8', '8.8.4.4']);
-    const conn = await mongoose.connect(process.env.MONGO_URI);
+    const conn = await mongoose.connect(process.env.MONGO_URI, {
+      serverSelectionTimeoutMS: 10000,
+    });
     console.log(`MongoDB Connected: ${conn.connection.host}`);
   } catch (error) {
-    console.error(`Error: ${error.message}`);
-    process.exit(1); // Exit process with failure
+    console.error(`MongoDB connection error: ${error.message}`);
+    // Don't call process.exit() — let Vercel handle it gracefully
   }
 };
 
